@@ -24,8 +24,11 @@ Every animated block is `<div class="b"><div class="in">…</div></div>`:
 
 1. `.assembling` — the block flies in from a random offset/rotation as a blue
    wireframe “skeleton” (its `::before`), staggered by index (`--i`).
-2. `.built` — the skeleton fades and the real content pops in from a second
-   random offset, with a slight overshoot easing.
+2. **Reveal pointers** — named cursors (pip, zig, nova…) sweep every box
+   from one corner to the opposite corner (big boxes get 2–3 pointers).
+   The box’s content pops in the moment its pointer lands in the far
+   corner (`.b.done`), with a slight overshoot easing.
+3. `.built` — section marked complete once every box has been revealed.
 
 `IntersectionObserver` triggers sections on scroll; the two buttons replay /
 auto-tour the whole sequence. `prefers-reduced-motion` shows the finished

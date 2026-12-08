@@ -32,7 +32,7 @@
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.55;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.55;overflow-x:clip;position:relative}
 ::selection{background:var(--yellow);color:#000}
 a{color:inherit}
 button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
@@ -74,16 +74,27 @@ section{padding:96px 0 30px;scroll-margin-top:80px}
    Phase 2 (.built): skeleton fades, real content pops in
      from a random offset/rotation, staggered per block (--i).
    ============================================================ */
-.js .b{position:relative;opacity:0;transform:translate3d(var(--dx,40px),var(--dy,-30px),0) rotate(var(--rot,4deg)) scale(.86);transition:transform .75s cubic-bezier(.22,1.4,.36,1) calc(var(--i,0)*75ms),opacity .45s ease calc(var(--i,0)*75ms)}
-.js .b::before{content:"";position:absolute;inset:-6px;border:1px solid rgba(125,211,252,.6);border-radius:6px;pointer-events:none;opacity:0;transition:opacity .3s ease,transform .5s ease;
+/* NOTE: all build timings below are slowed by 30% (speed x0.7 => durations x1.43) */
+.js .b{position:relative;opacity:0;transform:translate3d(var(--dx,40px),var(--dy,-30px),0) rotate(var(--rot,4deg)) scale(.86);transition:transform 1.07s cubic-bezier(.22,1.4,.36,1) calc(var(--i,0)*107ms),opacity .64s ease calc(var(--i,0)*107ms)}
+.js .b::before{content:"";position:absolute;inset:-6px;border:1px solid rgba(125,211,252,.6);border-radius:6px;pointer-events:none;opacity:0;transition:opacity .43s ease,transform .71s ease;
   background:repeating-linear-gradient(0deg,rgba(125,211,252,.16) 0 9px,rgba(125,211,252,.03) 9px 21px),repeating-linear-gradient(90deg,rgba(125,211,252,.10) 0 26px,transparent 26px 58px)}
-.js .b>.in{display:block;opacity:0;transform:translate3d(var(--dx2,24px),var(--dy2,18px),0) rotate(calc(var(--rot,4deg)*-.6)) scale(.92);transition:opacity .45s ease,transform .65s cubic-bezier(.22,1.45,.36,1)}
+.js .b>.in{display:block;opacity:0;transform:translate3d(var(--dx2,24px),var(--dy2,18px),0) rotate(calc(var(--rot,4deg)*-.6)) scale(.92);transition:opacity .64s ease,transform .93s cubic-bezier(.22,1.45,.36,1)}
 .js .zone.assembling .b{opacity:1;transform:translate3d(0,0,0) rotate(0deg) scale(1)}
 .js .zone.assembling .b::before{opacity:1}
 .js .zone.built .b::before{opacity:0;transform:scale(1.05)}
-.js .zone.built .b>.in{opacity:1;transform:translate3d(0,0,0) rotate(0deg) scale(1);transition-delay:calc(560ms + var(--i,0)*75ms)}
+.js .zone.built .b>.in{opacity:1;transform:translate3d(0,0,0) rotate(0deg) scale(1);transition-delay:calc(800ms + var(--i,0)*107ms)}
 /* pieces that should pop even above the skeleton (chips, dots) stay snappy */
-.js .zone.built .b>.in.pop{transition-delay:calc(300ms + var(--i,0)*75ms)}
+.js .zone.built .b>.in.pop{transition-delay:calc(429ms + var(--i,0)*107ms)}
+/* a box is revealed when its pointer reaches the opposite corner */
+.js .b.done::before{opacity:0;transform:scale(1.05)}
+.js .b.done>.in{opacity:1;transform:translate3d(0,0,0) rotate(0deg) scale(1);transition-delay:129ms}
+.js .b.done>.in.pop{transition-delay:57ms}
+
+/* ---------- reveal pointers (cursors that sweep each box corner-to-corner) ---------- */
+#pointers{position:absolute;inset:0;z-index:40;pointer-events:none;overflow:clip}
+.cursor{position:absolute;left:0;top:0;width:0;height:0;will-change:transform,opacity}
+.cursor .arrow{position:absolute;left:0;top:0;width:24px;height:28px;transform-origin:0 0}
+.cursor .lab{position:absolute;font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:.04em;color:#000;padding:2px 7px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.45)}
 
 /* ---------- hero ---------- */
 .hero{padding-top:74px}
@@ -113,7 +124,7 @@ section{padding:96px 0 30px;scroll-margin-top:80px}
 .stat .k{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);margin-top:4px}
 .hero__cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:30px}
 .scroll-hint{margin-top:44px;font-family:var(--mono);font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-3)}
-.scroll-hint span{display:inline-block;animation:bob 1.8s ease-in-out infinite}
+.scroll-hint span{display:inline-block;animation:bob 2.57s ease-in-out infinite}
 @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(5px)}}
 
 /* ---------- section headings ---------- */
@@ -172,6 +183,7 @@ section{padding:96px 0 30px;scroll-margin-top:80px}
 </head>
 <body>
 <canvas id="bits" aria-hidden="true"></canvas>
+<div id="pointers" aria-hidden="true"></div>
 
 <header class="topbar">
   <div class="topbar__in">
@@ -324,7 +336,68 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const statusText = document.getElementById('statusText');
 const progressBar = document.getElementById('progressBar');
 const zones = [...document.querySelectorAll('.zone')];
+const pointersLayer = document.getElementById('pointers');
 let tourToken = 0;
+let pointerGen = 0;               // bumped on reset so stale pointer timers no-op
+let pointerSeq = 0;
+const PTR_NAMES = ['pip','zig','nova','hex','echo','pixel','bits','momo','aria','cursor-8'];
+const PTR_COLORS = ['#ffe600','#7ee787','#7dd3fc','#ff7b72','#d2a8ff','#ffffff'];
+
+/* document-space rect (unaffected by the build transforms / scrolling) */
+function docRect(el){
+  let x=0, y=0, n=el;
+  while(n){ x+=n.offsetLeft; y+=n.offsetTop; n=n.offsetParent; }
+  return {x, y, w:el.offsetWidth, h:el.offsetHeight};
+}
+
+/* One pointer sweeps from a corner of `rect` to the opposite corner.
+   `delay`/`duration` in ms. Calls onArrive when it reaches the far corner. */
+function spawnPointer(rect, pairIdx, delay, duration, onArrive){
+  if(reduced || !pointersLayer) return;
+  const corners = [
+    {x:rect.x,       y:rect.y},
+    {x:rect.x+rect.w,y:rect.y},
+    {x:rect.x+rect.w,y:rect.y+rect.h},
+    {x:rect.x,       y:rect.y+rect.h}
+  ];
+  const pairs = [[0,2],[2,0],[1,3],[3,1]];
+  const [a,b] = pairs[pairIdx % 4];
+  const s = corners[a], e = corners[b];
+  const dx = e.x-s.x, dy = e.y-s.y;
+  const travel = Math.atan2(dy,dx)*180/Math.PI;
+  const color = PTR_COLORS[(pointerSeq) % PTR_COLORS.length];
+  const name = PTR_NAMES[(pointerSeq) % PTR_NAMES.length];
+  pointerSeq++;
+
+  const el = document.createElement('div');
+  el.className = 'cursor';
+  el.innerHTML =
+    '<span class="arrow" style="transform:rotate('+(travel+100)+'deg)">' +
+      '<svg viewBox="0 0 24 28" width="24" height="28" aria-hidden="true">' +
+      '<path d="M2 1 L2 23 L8.5 17.5 L12 27 L16 25.5 L12.5 16 L21 16 Z" fill="'+color+'" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/></svg>' +
+    '</span>' +
+    '<span class="lab" style="background:'+color+';'+(dx>=0?'left:14px':'right:14px')+';'+(dy>=0?'top:18px':'bottom:12px')+'">'+name+'</span>';
+  pointersLayer.appendChild(el);
+
+  const ox = dx*0.04, oy = dy*0.04;   // slight overshoot past the far corner
+  if(el.animate){
+    el.animate([
+      {transform:'translate('+s.x+'px,'+s.y+'px) scale(.5)', opacity:0},
+      {transform:'translate('+s.x+'px,'+s.y+'px) scale(1)',  opacity:1, offset:.12},
+      {transform:'translate('+e.x+'px,'+e.y+'px) scale(1)',  opacity:1, offset:.82},
+      {transform:'translate('+(e.x+ox)+'px,'+(e.y+oy)+'px) scale(.9)', opacity:0}
+    ], {duration, delay, easing:'cubic-bezier(.3,.7,.3,1)', fill:'backwards'});
+  }
+  if(onArrive) setTimeout(onArrive, delay + duration*.82);
+  setTimeout(()=>el.remove(), delay + duration + 115);   // 80ms tail, scaled x1.43
+}
+
+function resetBuilds(){
+  pointerGen++;
+  if(pointersLayer) pointersLayer.innerHTML='';
+  zones.forEach(z=>z.classList.remove('built','assembling'));
+  document.querySelectorAll('.b.done').forEach(el=>el.classList.remove('done'));
+}
 
 /* ---------- assign each block a random fly-in + stagger index ---------- */
 function scatter(zone){
@@ -352,10 +425,41 @@ function setStatus(txt, pct){
 
 function buildZone(zone, silent){
   if(zone.classList.contains('built')) return Promise.resolve();
+  const boxes = [...zone.querySelectorAll('.b')];
   zone.classList.add('assembling');
   if(!silent) setStatus(zone.dataset.status || 'Building…', Math.round(((zones.indexOf(zone)+1)/zones.length)*100));
+
+  if(reduced){
+    boxes.forEach(b=>b.classList.add('done'));
+    zone.classList.add('built');
+    return Promise.resolve();
+  }
+
+  /* Pointers reveal the boxes: one (or more, on big boxes) cursor sweeps
+     each box from a corner to the opposite corner, and the box's content
+     pops in when the pointer lands. */
+  const gen = pointerGen;
   return new Promise(res=>{
-    setTimeout(()=>{ zone.classList.add('built'); res(); }, reduced ? 0 : 620);
+    if(!boxes.length){ zone.classList.add('built'); return res(); }
+    let pending = boxes.length;
+    const finishBox = box => () => {
+      if(gen !== pointerGen || box.classList.contains('done')) return;
+      box.classList.add('done');
+      if(--pending === 0){
+        setTimeout(()=>{ if(gen===pointerGen) zone.classList.add('built'); res(); }, 500);   // 350ms x1.43
+      }
+    };
+    boxes.forEach((box,i)=>{
+      const arrive = finishBox(box);
+      const rect = docRect(box);
+      const area = rect.w * rect.h;
+      const ptrCount = area > 120000 ? 3 : area > 45000 ? 2 : 1;
+      for(let k=0; k<ptrCount; k++){
+        // pointer timings x1.43 (30% slower than the original 55/140/620ms)
+        spawnPointer(rect, i+k, i*79 + k*200, 886, k===0 ? arrive : null);
+      }
+      setTimeout(arrive, i*79 + 1430);   // safety net if animations are unavailable
+    });
   });
 }
 
@@ -368,16 +472,17 @@ if(reduced){
     entries.forEach(e=>{ if(e.isIntersecting){ buildZone(e.target); io.unobserve(e.target);} });
   }, {threshold:.22});
   zones.forEach(z=>io.observe(z));
-  setTimeout(()=>setStatus('Scroll — watch it build itself', 4), 400);
+  setTimeout(()=>setStatus('Scroll — watch it build itself', 4), 571);
 }
 
 /* ---------- replay ---------- */
 function replay(){
   tourToken++;
-  zones.forEach(z=>{ z.classList.remove('built','assembling'); scatter(z); });
+  resetBuilds();
+  zones.forEach(z=>scatter(z));
   window.scrollTo({top:0, behavior: reduced?'auto':'smooth'});
   setStatus('Rebuilding from scratch…', 0);
-  setTimeout(()=>buildZone(zones[0]), reduced?0:450);
+  setTimeout(()=>buildZone(zones[0]), reduced?0:643);
   zones.slice(1).forEach(z=>{
     const obs = new IntersectionObserver((es,o)=>{ es.forEach(e=>{ if(e.isIntersecting){ buildZone(e.target); o.unobserve(e.target);} }); }, {threshold:.22});
     obs.observe(z);
@@ -388,16 +493,17 @@ document.getElementById('replayBtn').addEventListener('click', replay);
 /* ---------- auto-tour: scrolls + builds, like the 31s video ---------- */
 async function tour(){
   const my = ++tourToken;
-  zones.forEach(z=>{ z.classList.remove('built','assembling'); scatter(z); });
+  resetBuilds();
+  zones.forEach(z=>scatter(z));
   setStatus('Auto-tour: building the whole site…', 0);
   for(let idx=0; idx<zones.length; idx++){
     if(my!==tourToken) return;
     const zone = zones[idx];
     zone.scrollIntoView({behavior: reduced?'auto':'smooth', block:'start'});
-    await new Promise(r=>setTimeout(r, reduced?100:850));
+    await new Promise(r=>setTimeout(r, reduced?100:1214));
     if(my!==tourToken) return;
     await buildZone(zone);
-    await new Promise(r=>setTimeout(r, reduced?100:2400));
+    await new Promise(r=>setTimeout(r, reduced?100:3429));
   }
   if(my===tourToken) setStatus('Build complete ✓ — replay anytime', 100);
 }
@@ -417,8 +523,8 @@ document.getElementById('tourBtn2')?.addEventListener('click', tour);
     W = c.width = innerWidth; H = c.height = innerHeight;
     parts = Array.from({length: Math.min(90, W/14)}, ()=>({
       x:Math.random()*W, y:Math.random()*H, s:3+Math.random()*5,
-      vx:(Math.random()-.5)*.35, vy:-(.15+Math.random()*.5),
-      r:Math.random()*Math.PI, vr:(Math.random()-.5)*.02,
+      vx:(Math.random()-.5)*.25, vy:-(.11+Math.random()*.35),
+      r:Math.random()*Math.PI, vr:(Math.random()-.5)*.014,
       c:COLORS[(Math.random()*COLORS.length)|0], shape:(Math.random()*3)|0, a:.35+Math.random()*.6
     }));
   }
@@ -472,13 +578,13 @@ document.getElementById('tourBtn2')?.addEventListener('click', tour);
     });
     particles.forEach((p,i)=>{
       p.sx=p.x; p.sy=p.y; p.tx=targets[i].x; p.ty=targets[i].y;
-      p.delay=Math.random()*.35;               // staggered launch, like the video
+      p.delay=Math.random()*.5;                // staggered launch (x1.43 slowed)
     });
     retargetAt=performance.now();
   }
   function resize(){ const r=c.getBoundingClientRect(); W=c.width=r.width; H=c.height=r.height; retarget(); }
   resize(); addEventListener('resize', resize);
-  setInterval(()=>{ if(running) retarget(); }, 4600);
+  setInterval(()=>{ if(running) retarget(); }, 6571);
   if(document.fonts && document.fonts.ready) document.fonts.ready.then(()=>retarget());
 
   c.addEventListener('pointermove', e=>{ const r=c.getBoundingClientRect(); mouse.x=e.clientX-r.left; mouse.y=e.clientY-r.top; });
@@ -491,9 +597,9 @@ document.getElementById('tourBtn2')?.addEventListener('click', tour);
       ctx.clearRect(0,0,W,H);
       const now=(performance.now()-retargetAt)/1000;
       for(const p of particles){
-        // wall-clock interpolation: the word always snaps together ~1s
+        // wall-clock interpolation: the word always snaps together ~1.5s
         // after a change, even if frames are throttled
-        let k=Math.min(1,Math.max(0,(now-(p.delay||0))/.75)); k=1-Math.pow(1-k,3);
+        let k=Math.min(1,Math.max(0,(now-(p.delay||0))/1.07)); k=1-Math.pow(1-k,3);
         let tx=p.sx+(p.tx-p.sx)*k, ty=p.sy+(p.ty-p.sy)*k;
         if(k<1){ tx+=(Math.random()-.5)*7*(1-k); ty+=(Math.random()-.5)*7*(1-k); }
         const dx=tx-mouse.x, dy=ty-mouse.y, d=Math.hypot(dx,dy);
