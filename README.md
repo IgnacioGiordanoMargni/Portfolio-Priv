@@ -55,12 +55,10 @@ Everything is in the single `index.html`:
   (image + link), stack pills, and the contact button are plain HTML —
   search for `HERO`, `HOW I GOT HERE`, `SHIPPED`, `WHAT I BUILD WITH`,
   `CONTACT`.
-- The Combat FSM and GOW Character Controller cards link to their
-  case-study pages inside this repo (`combat-fsm/index.html`,
-  `gow-character-controller/index.html`, with thumbnails from each
-  page's `stills/`). All links are relative, so the folder works
-  served from a domain root or a GitHub Pages project-path subfolder
-  alike. The Fight System Remade card has no page yet and stays a
-  plain (non-link) card marked “coming soon”.
+- The three project cards link to their case-study/game pages inside
+  this repo (`combat-fsm/index.html`, `gow-character-controller/index.html`,
+  `fabric-boxers/index.html`, with thumbnails from each page's
+  `stills/`). All links are relative, so the folder works served from
+  a domain root or a GitHub Pages project-path subfolder alike.
 - Particle words: the `WORDS` list in the script near the bottom.
 - Colours/fonts are CSS variables at the top of the `<style>` block.
