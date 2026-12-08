@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GOW Character Controller — A Website That Builds Itself</title>
+<meta name="description" content="GOW Character Controller case study in Godot 4.7: third-person locomotion, split-body blocking and root-motion axe attacks driven by a typed state machine — presented by a website that builds itself.">
+<script>document.documentElement.classList.add('js');</script>
+<!-- ============================================================
+     GOW CHARACTER CONTROLLER — case-study page (self-building style)
+     Structure (see README.md in this folder for the full map):
+       index.html            <- this page (single file)
+       stills/               <- captures extracted from the showcase video
+       gow-character-controller-showcase-1080p60.mp4
+     Sections below: HERO / VIDEO / MECHANICS / UNDER THE HOOD /
+     SPECS / CONTACT. Particle words are the JS `WORDS` list.
+     Source Godot project: ../../RootMotionPivotCamera/
+     (project.godot names it "GOW-Character-Controller")
+     ============================================================ -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#060606; --panel:#101010; --panel-2:#151515; --line:#262626;
+  --ink:#f4f4f0; --ink-2:#a8a8a2; --ink-3:#6f6f6a;
+  --yellow:#ffe600; --blue:#7dd3fc; --green:#7ee787; --red:#ff7b72; --purple:#d2a8ff;
+  --font:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --display:"Anton","Arial Narrow",sans-serif;
+  --mono:"JetBrains Mono",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.55;overflow-x:clip;position:relative}
+::selection{background:var(--yellow);color:#000}
+a{color:inherit}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+:focus-visible{outline:2px solid var(--yellow);outline-offset:3px;border-radius:4px}
+h1,h2,h3,p,ul{margin:0}
+ul{padding:0;list-style:none}
+img{display:block;max-width:100%}
+
+/* ---------- floating coloured bits (the little pieces in the video) ---------- */
+#bits{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.85}
+.wrap{position:relative;z-index:1;max-width:1120px;margin:0 auto;padding:0 22px}
+
+/* ---------- top bar ---------- */
+.topbar{position:sticky;top:0;z-index:50;background:rgba(6,6,6,.82);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.topbar__in{max-width:1120px;margin:0 auto;padding:10px 22px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.brand{font-family:var(--mono);font-size:12px;letter-spacing:.08em;font-weight:600}
+.brand b{color:var(--yellow)}
+.status{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;color:var(--ink-2);text-transform:uppercase}
+.status .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:7px;vertical-align:1px}
+.topbar__btns{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:13px;font-weight:600;text-decoration:none;transition:transform .15s,background .15s,border-color .15s}
+.btn:hover{transform:translateY(-1px);border-color:#3d3d3d;background:var(--panel-2)}
+.btn--yellow{background:var(--yellow);color:#000;border-color:var(--yellow)}
+.btn--yellow:hover{background:#fff35c;border-color:#fff35c}
+.progress{height:2px;background:transparent}
+.progress i{display:block;height:100%;width:0;background:var(--yellow);transition:width .4s}
+
+/* ---------- sections ---------- */
+section{padding:96px 0 30px;scroll-margin-top:80px}
+.kicker{font-family:var(--mono);font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--ink-2)}
+.kicker .n{color:var(--yellow)}
+
+/* ============================================================
+   THE SELF-BUILDING EFFECT
+   Every animated block is:
+     <div class="b"><div class="in"> ...real content... </div></div>
+   Phase 1 (.assembling): the block flies in invisibly (no skeleton
+     box is drawn) while its pointer drag-reveals it.
+   Phase 2 (.done/.built): on pointer release, real content pops in
+     from a random offset/rotation, staggered per block (--i).
+   ============================================================ */
+/* NOTE: all build timings below are slowed by 30% (speed x0.7 => durations x1.43) */
+.js .b{position:relative;opacity:0;transform:translate3d(var(--dx,40px),var(--dy,-30px),0) rotate(var(--rot,4deg)) scale(.86);transition:transform 1.07s cubic-bezier(.22,1.4,.36,1) calc(var(--i,0)*107ms),opacity .64s ease calc(var(--i,0)*107ms)}
+.js .b>.in{display:block;opacity:0;transform:translate3d(var(--dx2,24px),var(--dy2,18px),0) rotate(calc(var(--rot,4deg)*-.6)) scale(.92);transition:opacity .64s ease,transform .93s cubic-bezier(.22,1.45,.36,1)}
+.js .zone.assembling .b{opacity:1;transform:translate3d(0,0,0) rotate(0deg) scale(1)}
+.js .zone.built .b>.in{opacity:1;transform:translate3d(0,0,0) rotate(0deg) scale(1);transition-delay:calc(800ms + var(--i,0)*107ms)}
+/* pieces that should pop earlier than the rest (chips, dots) stay snappy */
+.js .zone.built .b>.in.pop{transition-delay:calc(429ms + var(--i,0)*107ms)}
+/* a box is revealed when its pointer releases the mouse button
+   in the opposite corner (see the drag timeline in the script) */
+.js .b.done>.in{opacity:1;transform:translate3d(0,0,0) rotate(0deg) scale(1);transition-delay:129ms}
+.js .b.done>.in.pop{transition-delay:57ms}
+
+/* ---------- reveal pointers (Windows-style click-hold drag reveal) ---------- */
+#pointers{position:absolute;inset:0;z-index:40;pointer-events:none;overflow:clip}
+.drag-rect{position:absolute;left:0;top:0;border:1.5px dashed rgba(125,211,252,.95);background:rgba(125,211,252,.13);opacity:0;pointer-events:none;will-change:transform,opacity}
+.cursor{position:absolute;left:0;top:0;width:0;height:0;will-change:transform,opacity}
+.cursor .arrow{position:absolute;left:0;top:0;width:24px;height:28px;transform-origin:0 0}
+.cursor .lab{position:absolute;font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:.04em;color:#000;padding:2px 7px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+
+/* ---------- hero ---------- */
+.hero{padding-top:74px}
+.hero__top{display:flex;align-items:flex-end;gap:26px;flex-wrap:wrap}
+.display{font-family:var(--display);text-transform:uppercase;line-height:.92;letter-spacing:.015em}
+.display--game{font-size:clamp(3.2rem,11vw,8.5rem);color:transparent;-webkit-text-stroke:2px var(--ink)}
+.display--dev{font-size:clamp(3.2rem,11.5vw,9rem);color:transparent;-webkit-text-stroke:2px var(--ink)}
+.name-row{display:flex;align-items:center;gap:12px;margin-top:18px;flex-wrap:wrap}
+.name{font-family:var(--display);font-size:clamp(1.4rem,3.4vw,2.2rem);letter-spacing:.06em;text-transform:uppercase}
+.dots{display:inline-flex;gap:5px}
+.dots i{width:9px;height:9px;border-radius:50%}
+.dots i:nth-child(1){background:var(--yellow)} .dots i:nth-child(2){background:var(--green)}
+.dots i:nth-child(3){background:var(--blue)} .dots i:nth-child(4){background:var(--red)}
+.role-tag{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;border:1px solid var(--line);border-radius:999px;padding:6px 12px;color:var(--ink-2)}
+.hero__cols{display:grid;gap:34px;margin-top:44px}
+@media(min-width:820px){.hero__cols{grid-template-columns:1.25fr .75fr}}
+.hero__lede{font-size:clamp(1.05rem,2vw,1.3rem);color:var(--ink-2);max-width:34em}
+.hero__lede strong{color:var(--ink)}
+.hero__lede .hl{background:var(--yellow);color:#000;padding:0 .25em;border-radius:3px;font-weight:700}
+.avatar-card{display:flex;align-items:center;gap:18px;border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:18px}
+.avatar{flex:none;width:92px;height:92px;border-radius:50%;background:var(--yellow);color:#000;display:grid;place-items:center;font-family:var(--display);font-size:2rem;letter-spacing:.03em;border:3px solid #000;box-shadow:0 0 0 2px var(--yellow)}
+.avatar-card p{font-size:.92rem;color:var(--ink-2)}
+.avatar-card p b{color:var(--ink);display:block;font-size:1rem}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:34px;border-top:1px solid var(--line);padding-top:24px}
+.stat .v{font-family:var(--display);font-size:clamp(1.3rem,3vw,2rem);letter-spacing:.03em}
+.stat .v em{font-style:normal;color:var(--yellow)}
+.stat .k{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);margin-top:4px}
+.hero__cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:30px}
+.scroll-hint{margin-top:44px;font-family:var(--mono);font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-3)}
+.scroll-hint span{display:inline-block;animation:bob 2.57s ease-in-out infinite}
+
+/* ---------- showcase video / wide captures ---------- */
+.video-shell{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#000}
+.video-bar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--panel);border-bottom:1px solid var(--line);font-family:var(--mono);font-size:11px;color:var(--ink-2)}
+.video-bar .dot{width:9px;height:9px;border-radius:50%;background:var(--green);flex:none}
+.video-bar .right{margin-left:auto;color:var(--ink-3)}
+.video-shell video{width:100%;aspect-ratio:16/9;display:block;background:#000}
+.wide-img{border:1px solid var(--line);border-radius:14px;width:100%;margin-top:22px}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(5px)}}
+
+/* ---------- section headings ---------- */
+.sec-head{display:flex;flex-direction:column;align-items:flex-start;gap:10px;margin-bottom:30px}
+.sec-title{font-family:var(--display);font-size:clamp(1.9rem,5vw,3.2rem);text-transform:uppercase;letter-spacing:.02em;line-height:1}
+.sec-note{font-family:var(--mono);font-size:11px;color:var(--ink-3);letter-spacing:.08em;text-transform:uppercase}
+
+/* ---------- timeline ---------- */
+.timeline{border-top:1px solid var(--line)}
+.t-row{padding:20px 4px;border-bottom:1px solid var(--line)}
+.js .zone .t-row>.in{display:grid;gap:6px}
+@media(min-width:720px){.js .zone .t-row>.in{grid-template-columns:120px 1fr 1.5fr;gap:20px;align-items:baseline}}
+.t-row .num{font-family:var(--mono);font-size:12px;color:var(--yellow);letter-spacing:.1em}
+.t-row h3{font-size:1.05rem}
+.t-row p{color:var(--ink-2);font-size:.95rem}
+
+/* ---------- project cards ---------- */
+.cards{display:grid;gap:18px}
+@media(min-width:820px){.cards{grid-template-columns:repeat(3,1fr)}}
+.card{display:flex;flex-direction:column;border:1px solid var(--line);background:var(--panel);border-radius:14px;overflow:hidden;text-decoration:none;transition:transform .2s,border-color .2s}
+.card:hover{transform:translateY(-4px);border-color:#3d3d3d}
+.card__media{aspect-ratio:16/10;background:var(--panel-2);overflow:hidden}
+.card__media img{width:100%;height:100%;object-fit:cover}
+.card__icon{width:100%;height:100%;display:grid;place-items:center;font-family:var(--display);font-size:1.6rem;color:var(--yellow);letter-spacing:.05em;text-align:center;padding:16px}
+.card__body{padding:18px}
+.card__body h3{font-size:1.05rem;margin-bottom:6px}
+.card__body p{font-size:.9rem;color:var(--ink-2)}
+.card__tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.tag{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;border:1px solid var(--line);border-radius:999px;padding:4px 9px;color:var(--ink-2)}
+.card__go{margin-top:14px;font-weight:700;font-size:.88rem;color:var(--yellow)}
+
+/* ---------- stack rows ---------- */
+.stack{border-top:1px solid var(--line)}
+.s-row{padding:18px 4px;border-bottom:1px solid var(--line)}
+.js .zone .s-row>.in{display:flex;flex-direction:column;gap:8px}
+@media(min-width:720px){.js .zone .s-row>.in{display:grid;grid-template-columns:170px 1fr;gap:18px;align-items:start}}
+.s-row .lab{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-3);padding-top:5px}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pill{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:7px 13px;font-size:.88rem;font-weight:600}
+.pill--hot{background:var(--yellow);color:#000;border-color:var(--yellow)}
+
+/* ---------- contact / particle finale ---------- */
+.contact{text-align:center;padding-bottom:110px}
+#wordCanvas{width:100%;height:190px;display:block;margin:0 auto}
+.contact h2{font-family:var(--display);font-size:clamp(1.7rem,4.6vw,2.9rem);text-transform:uppercase;letter-spacing:.02em}
+.contact p{color:var(--ink-2);margin:12px auto 24px;max-width:36em}
+.foot{border-top:1px solid var(--line);padding:22px 0 34px;display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
+
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  .js .b,.js .b>.in{opacity:1!important;transform:none!important;transition:none!important}
+  .scroll-hint span{animation:none}
+}
+</style>
+</head>
+<body>
+<canvas id="bits" aria-hidden="true"></canvas>
+<div id="pointers" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="topbar__in">
+    <div class="brand">GOW<b>.</b>CONTROLLER <span style="color:var(--ink-3)">/ GODOT 4.7 CASE STUDY</span></div>
+    <div class="status"><span class="dot"></span><span id="statusText">loading the page…</span></div>
+    <div class="topbar__btns">
+      <button class="btn" id="replayBtn" type="button">↻ Replay build</button>
+      <button class="btn btn--yellow" id="tourBtn" type="button">▶ Watch it build itself</button>
+    </div>
+  </div>
+  <div class="progress" aria-hidden="true"><i id="progressBar"></i></div>
+</header>
+
+<main class="wrap">
+
+  <!-- ================= HERO ================= -->
+  <section class="hero zone" data-zone="hero" data-status="Assembling hero…">
+    <p class="kicker b"><span class="in">Case study — character controller · Godot 4.7</span></p>
+    <div class="hero__top">
+      <h1>
+        <span class="b" style="display:block"><span class="in display display--game">GOW</span></span>
+        <span class="b" style="display:block"><span class="in display display--dev">Controller</span></span>
+      </h1>
+    </div>
+    <div class="name-row">
+      <span class="b"><span class="in pop dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span>
+      <span class="b"><span class="in name">GOW Controller.</span></span>
+      <span class="b"><span class="in role-tag">Root-motion locomotion · Split-body block</span></span>
+    </div>
+
+    <div class="hero__cols">
+      <div>
+        <p class="b hero__lede"><span class="in">A God-of-War-style third-person controller in <span class="hl">Godot&nbsp;4.7</span>: <strong>camera-relative forward</strong> movement, character-relative strafe and backpedal, <strong>root-motion attacks</strong> sampled from the Hips, and a split-body guard that keeps the legs moving while the torso blocks.</span></p>
+        <div class="hero__cta">
+          <span class="b"><span class="in"><a class="btn btn--yellow" href="../index.html">← Back to portfolio</a></span></span>
+          <span class="b"><span class="in"><button class="btn" id="tourBtn2" type="button">▶ Auto-tour the build</button></span></span>
+        </div>
+      </div>
+      <div class="b avatar-card">
+        <span class="in" style="display:flex;align-items:center;gap:18px">
+          <span class="avatar" aria-hidden="true">GOW</span>
+          <p><b>GOW Character Controller</b>Godot 4.7.2 project (RootMotionPivotCamera): prioritized state machine, AnimationTree locomotion, split-body animator and pivot camera.</p>
+        </span>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="b stat"><span class="in"><span class="v">9 <em>States</em></span><span class="k" style="display:block">Active FSM states</span></span></div>
+      <div class="b stat"><span class="in"><span class="v">6 <em>Attacks</em></span><span class="k" style="display:block">Light · heavy · forward</span></span></div>
+      <div class="b stat"><span class="in"><span class="v">2400 <em>Frames</em></span><span class="k" style="display:block">Randomized stress test</span></span></div>
+    </div>
+    <p class="b scroll-hint"><span class="in">Scroll — watch it build ↓</span></p>
+  </section>
+
+  <!-- ================= SHOWCASE VIDEO ================= -->
+  <section class="zone" data-zone="video" data-status="Queuing the showcase…">
+    <div class="sec-head">
+      <span class="b"><span class="in kicker"><span class="n">01</span> — The showcase</span></span>
+      <h2 class="b sec-title"><span class="in">Watch it move</span></h2>
+      <span class="b sec-note"><span class="in">60 seconds · captured from the 60 fps showcase</span></span>
+    </div>
+    <div class="b"><span class="in">
+      <div class="video-shell">
+        <div class="video-bar"><span class="dot" aria-hidden="true"></span><span>gow-character-controller-showcase.mp4</span><span class="right">1920×1080 · 60 fps · 1:00</span></div>
+        <video controls playsinline preload="metadata" poster="stills/00-title.png">
+          <source src="gow-character-controller-showcase-1080p60.mp4" type="video/mp4">
+          Your browser does not support MP4 video.
+        </video>
+      </div>
+    </span></div>
+  </section>
+
+  <!-- ================= MECHANICS, STATE BY STATE ================= -->
+  <section class="zone" data-zone="mechanics" data-status="Breaking down the mechanics…">
+    <div class="sec-head">
+      <span class="b"><span class="in kicker"><span class="n">02</span> — Mechanics</span></span>
+      <h2 class="b sec-title"><span class="in">State by state</span></h2>
+      <span class="b sec-note"><span class="in">Captured from the 60-second showcase</span></span>
+    </div>
+    <div class="cards">
+
+      <span class="b" style="display:flex"><span class="in" style="display:flex;width:100%">
+        <article class="card">
+          <span class="card__media"><img src="stills/01-movement.png" alt="Movement — camera-relative forward, character-relative back and strafe" loading="lazy"></span>
+          <span class="card__body">
+            <h3>01 · Movement</h3>
+            <p>WASD drives an AnimationTree blend space: forward follows the camera, while backpedal and strafe stay character-relative — exactly how over-the-shoulder controllers should feel.</p>
+            <span class="card__go">W · A · S · D</span>
+          </span>
+        </article>
+      </span></span>
+
+      <span class="b" style="display:flex"><span class="in" style="display:flex;width:100%">
+        <article class="card">
+          <span class="card__media"><img src="stills/02-block.png" alt="Block — split-body guard with the axe raised" loading="lazy"></span>
+          <span class="card__body">
+            <h3>02 · Block — split-body guard</h3>
+            <p>Hold Q and the torso locks into guard while the legs keep locomoting underneath — filtered torso/legs libraries, Hips pinned, zero Hips drift.</p>
+            <span class="card__go">Hold Q</span>
+          </span>
+        </article>
+      </span></span>
+
+      <span class="b" style="display:flex"><span class="in" style="display:flex;width:100%">
+        <article class="card">
+          <span class="card__media"><img src="stills/03-light-combo.png" alt="Light combo — LightAttack into LightAttack2 with VFX streaks" loading="lazy"></span>
+          <span class="card__body">
+            <h3>03 · Light combo</h3>
+            <p>LightAttack chains into LightAttack2: input during the clip is buffered and consumed at clip end, so the follow-up lands as one committed string.</p>
+            <span class="card__go">Mouse left</span>
+          </span>
+        </article>
+      </span></span>
+
+      <span class="b" style="display:flex"><span class="in" style="display:flex;width:100%">
+        <article class="card">
+          <span class="card__media"><img src="stills/04-heavy-attack.png" alt="Heavy attack with the axe swung low" loading="lazy"></span>
+          <span class="card__body">
+            <h3>04 · Heavy attack</h3>
+            <p>The slower, heavier opener: full-body swing whose travel comes from the animated Hips — the skeleton detaches, the Hips delta moves the body, then it reattaches.</p>
+            <span class="card__go">Mouse right</span>
+          </span>
+        </article>
+      </span></span>
+
+      <span class="b" style="display:flex"><span class="in" style="display:flex;width:100%">
+        <article class="card">
+          <span class="card__media"><img src="stills/05-heavy-combo.png" alt="Heavy combo — HeavyAttack into HeavyAttack2" loading="lazy"></span>
+          <span class="card__body">
+            <h3>05 · Heavy combo</h3>
+            <p>HeavyAttack chains into HeavyAttack2 with the same end-of-clip buffering — chains resolve by name and type, with no visible snap at the boundaries.</p>
+            <span class="card__go">Right · Right</span>
+          </span>
+        </article>
+      </span></span>
+
+      <span class="b" style="display:flex"><span class="in" style="display:flex;width:100%">
+        <article class="card">
+          <span class="card__media"><img src="stills/06-forward-light.png" alt="Forward light attack — forward lunge with the axe" loading="lazy"></span>
+          <span class="card__body">
+            <h3>06 · Forward light</h3>
+            <p>Hold W and click: a forward-lunging opener whose root travel carries the fighter in — then a buffered follow-up drops back into a regular light.</p>
+            <span class="card__go">W + Mouse left</span>
+          </span>
+        </article>
+      </span></span>
+
+      <span class="b" style="display:flex"><span class="in" style="display:flex;width:100%">
+        <article class="card">
+          <span class="card__media"><img src="stills/07-block-attack-block.png" alt="Block into attack and back to block with the axe raised" loading="lazy"></span>
+          <span class="card__body">
+            <h3>07 · Block → attack → block</h3>
+            <p>From guard, an attack interrupts cleanly and returns to Block if Q is still held — split body re-enabled, Hips step effectively zero.</p>
+            <span class="card__go">Q + Click</span>
+          </span>
+        </article>
+      </span></span>
+
+      <span class="b" style="display:flex"><span class="in" style="display:flex;width:100%">
+        <article class="card">
+          <span class="card__media"><img src="stills/08-camera-orbit.png" alt="Camera orbit — strafing sideways while facing the character direction" loading="lazy"></span>
+          <span class="card__body">
+            <h3>08 · Pivot camera</h3>
+            <p>Orbit the pivot and strafe stays character-relative; push forward and the body turns to camera yaw. Forward is the camera&rsquo;s, sideways is the fighter&rsquo;s.</p>
+            <span class="card__go">Camera orbit</span>
+          </span>
+        </article>
+      </span></span>
+
+    </div>
+  </section>
+
+  <!-- ================= UNDER THE HOOD ================= -->
+  <section class="zone" data-zone="hood" data-status="Under the hood…">
+    <div class="sec-head">
+      <span class="b"><span class="in kicker"><span class="n">03</span> — Architecture</span></span>
+      <h2 class="b sec-title"><span class="in">Under the hood</span></h2>
+      <span class="b sec-note"><span class="in">Split-body guard · root-motion attacks · pivot camera</span></span>
+    </div>
+    <div class="timeline">
+      <div class="b t-row"><span class="in"><span class="num">CORE / 01</span><h3>StateMachine</h3><p>Prioritized dispatch (Idle 1 · Run 2 · Block &amp; attacks 3), at most one switch per physics frame — nine active states on one authority.</p></span></div>
+      <div class="b t-row"><span class="in"><span class="num">CORE / 02</span><h3>InputGatherer</h3><p>One InputPackage per physics frame: WASD vector, Q guard, mouse light/heavy — and W+click resolved into forward attack variants.</p></span></div>
+      <div class="b t-row"><span class="in"><span class="num">CORE / 03</span><h3>SplitBodyAnimator</h3><p>Filtered torso/legs libraries from one clip set: Block pins the Hips and disables root extraction while the legs keep locomoting underneath.</p></span></div>
+      <div class="b t-row"><span class="in"><span class="num">CORE / 04</span><h3>AttackState root motion</h3><p>Detach the skeleton, sample the Hips, move the body by the horizontal delta, reattach. Buffers resolve at clip end into follow-ups — hit resolution is deliberately out of scope for this locomotion prototype.</p></span></div>
+      <div class="b t-row"><span class="in"><span class="num">CORE / 05</span><h3>CameraMount pivot</h3><p>Forward is camera-relative and turns the body to camera yaw; backpedal and strafe stay character-relative.</p></span></div>
+    </div>
+    <div class="b" style="margin-top:22px"><span class="in"><span class="pills"><span class="pill">Idle</span><span class="pill">Run</span><span class="pill">Block</span><span class="pill pill--hot">Light 1</span><span class="pill pill--hot">Light 2</span><span class="pill pill--hot">Heavy 1</span><span class="pill pill--hot">Heavy 2</span><span class="pill">Fwd Light</span></span></span></div>
+    <div class="b"><span class="in"><img class="wide-img" src="stills/05-heavy-combo.png" alt="Heavy combo follow-up landing with the axe" loading="lazy"></span></div>
+  </section>
+
+  <!-- ================= WHAT I BUILD WITH ================= -->
+  <section class="zone" data-zone="stack" data-status="Filling in the specs…">
+    <div class="sec-head">
+      <span class="b"><span class="in kicker"><span class="n">04</span> — Specs</span></span>
+      <h2 class="b sec-title"><span class="in">Built with</span></h2>
+    </div>
+    <div class="stack">
+      <div class="b s-row"><span class="in"><span class="lab">Engine</span><span class="pills"><span class="pill pill--hot">Godot 4.7.2</span></span></span></div>
+      <div class="b s-row"><span class="in"><span class="lab">Language</span><span class="pills"><span class="pill">GDScript</span></span></span></div>
+      <div class="b s-row"><span class="in"><span class="lab">States</span><span class="pills"><span class="pill">9 active typed states</span></span></span></div>
+      <div class="b s-row"><span class="in"><span class="lab">Animation</span><span class="pills"><span class="pill">AnimationTree blend space</span><span class="pill">Split-body torso/legs</span></span></span></div>
+      <div class="b s-row"><span class="in"><span class="lab">Root motion</span><span class="pills"><span class="pill">Hips-sampled attack travel</span></span></span></div>
+      <div class="b s-row"><span class="in"><span class="lab">Capture</span><span class="pills"><span class="pill">Movie Maker · 1920×1080 · 60 FPS</span><span class="pill pill--hot">2400-frame stress test</span></span></span></div>
+    </div>
+  </section>
+
+  <!-- ================= CONTACT / PARTICLE FINALE ================= -->
+  <section class="zone contact" data-zone="contact" data-status="Particles, assemble…">
+    <canvas id="wordCanvas" aria-label="Particles repeatedly forming the words: GOW, Run, and Block" role="img"></canvas>
+    <span class="b"><span class="in"><h2>Got something to build?</h2></span></span>
+    <span class="b"><span class="in"><p>Locomotion, guard and root-motion attacks in one typed state machine — camera-relative where it should be, character-relative where it counts.</p></span></span>
+    <span class="b"><span class="in pop"><a class="btn btn--yellow" href="../index.html" style="font-size:1rem;padding:13px 24px">← Back to portfolio</a></span></span>
+    <span class="b"><span class="in pop"><a class="btn" href="https://github.com/IgnacioGiordanoMargni" target="_blank" rel="noreferrer">GitHub ↗</a></span></span>
+  </section>
+
+  <footer class="foot">
+    <span>GOW Character Controller · Godot 4.7 — built &amp; captured by Ignacio Giordano Margni</span>
+    <span id="footYear">2026</span>
+  </footer>
+</main>
+
+<script>
+(function(){
+"use strict";
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const statusText = document.getElementById('statusText');
+const progressBar = document.getElementById('progressBar');
+const zones = [...document.querySelectorAll('.zone')];
+const pointersLayer = document.getElementById('pointers');
+let tourToken = 0;
+let pointerGen = 0;               // bumped on reset so stale pointer timers no-op
+/* Scroll trigger: a section starts building only when its top crosses
+   the 55-60% band of the viewport height (a little below the middle),
+   so the first boxes' pointer drags are fully in view instead of
+   starting cut off at the bottom edge. The shrunken root is that band. */
+const TRIGGER_OPTS = {threshold:0, rootMargin:'-55% 0px -40% 0px'};
+const PTR_NAMES = ['pip','zig','nova','hex','echo','pixel','bits','momo','aria','cursor-8','rex','luna'];
+const PTR_COLORS = ['#ffe600','#7ee787','#7dd3fc','#ff7b72','#d2a8ff','#ffffff'];
+/* A fixed pool of exactly 12 pointers, reused along the whole page:
+   every sweep takes the soonest-free cursor, so the same dozen helpers
+   travel box to box, corner to opposite corner. */
+const pointerPool = (pointersLayer && !reduced) ? PTR_NAMES.map((name,i)=>{
+  const color = PTR_COLORS[i % PTR_COLORS.length];
+  const el = document.createElement('div');
+  el.className = 'cursor';
+  el.style.opacity = '0';
+  el.innerHTML =
+    '<span class="arrow"><svg viewBox="0 0 24 28" width="24" height="28" aria-hidden="true">' +
+    '<path d="M2 1 L2 23 L8.5 17.5 L12 27 L16 25.5 L12.5 16 L21 16 Z" fill="'+color+'" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/></svg></span>' +
+    '<span class="lab" style="background:'+color+'">'+name+'</span>';
+  pointersLayer.appendChild(el);
+  const rectEl = document.createElement('div');
+  rectEl.className = 'drag-rect';
+  pointersLayer.appendChild(rectEl);
+  return {el, rectEl, arrow:el.querySelector('.arrow'), lab:el.querySelector('.lab'), freeAt:0, lastX:null, lastY:null, sweep:null};
+}) : [];
+
+/* document-space rect (unaffected by the build transforms / scrolling) */
+function docRect(el){
+  let x=0, y=0, n=el;
+  while(n){ x+=n.offsetLeft; y+=n.offsetTop; n=n.offsetParent; }
+  return {x, y, w:el.offsetWidth, h:el.offsetHeight};
+}
+
+/* Windows-desktop style click-hold drag reveal for one pooled pointer:
+     1. travel to a corner of the box (from wherever it last released)
+     2. press and hold the mouse button there (selection rect appears)
+     3. drag diagonally to the opposite corner, the dashed selection
+        rectangle expanding from the start corner, tracking the cursor
+     4. release -> onArrive() fires (the box reveals), rect fades out,
+        cursor lets go. Phases are fractions of `duration` (886ms):
+        approach 0-.18, press-hold .18-.34, drag .34-.87, release .87-1. */
+let pointerLoopRunning = false;
+function scheduleSweep(pointer, rect, pairIdx, startAt, duration, onArrive, gen){
+  const corners = [
+    {x:rect.x,       y:rect.y},
+    {x:rect.x+rect.w,y:rect.y},
+    {x:rect.x+rect.w,y:rect.y+rect.h},
+    {x:rect.x,       y:rect.y+rect.h}
+  ];
+  const origins = ['0 0','100% 0','100% 100%','0 100%'];
+  const pairs = [[0,2],[2,0],[1,3],[3,1]];
+  const [a,b] = pairs[pairIdx % 4];
+  const s = corners[a], e = corners[b];
+  const dx = e.x-s.x, dy = e.y-s.y;
+  const rot = Math.atan2(dy,dx)*180/Math.PI + 100;   // arrow points along travel
+
+  pointer.arrow.style.transform = 'rotate('+rot+'deg) scale(1)';
+  pointer.lab.style.left   = dx>=0 ? '14px' : '';
+  pointer.lab.style.right  = dx>=0 ? '' : '14px';
+  pointer.lab.style.top    = dy>=0 ? '18px' : '';
+  pointer.lab.style.bottom = dy>=0 ? '' : '12px';
+
+  const r = pointer.rectEl;
+  r.style.left = rect.x+'px';  r.style.top = rect.y+'px';
+  r.style.width = rect.w+'px'; r.style.height = rect.h+'px';
+  r.style.transformOrigin = origins[a];
+  r.style.transform = 'scale(0)'; r.style.opacity = '0';
+
+  pointer.sweep = {
+    sx:s.x, sy:s.y, ex:e.x, ey:e.y, rot,
+    fromX:pointer.lastX, fromY:pointer.lastY,
+    startAt, duration, released:false, gen, onArrive
+  };
+  /* wall-clock fallback for the release moment (rAF may be throttled) */
+  if(onArrive) setTimeout(()=>{
+    if(gen===pointerGen && pointer.sweep && !pointer.sweep.released){
+      pointer.sweep.released = true; onArrive();
+    }
+  }, Math.max(0, startAt - performance.now()) + duration*.87);
+  ensurePointerLoop();
+}
+
+function ensurePointerLoop(){
+  if(!pointerLoopRunning){ pointerLoopRunning = true; requestAnimationFrame(pointerTick); }
+}
+
+function pointerTick(now){
+  let any = false;
+  for(const p of pointerPool){
+    const sw = p.sweep;
+    if(!sw) continue;
+    any = true;
+    const t = now - sw.startAt;
+    if(t < 0) continue;
+    const D = sw.duration, tApproach = D*.18, tPress = D*.34, tRelease = D*.87;
+    let x, y, scale = 1, opacity = 1, rectScale = 0, rectOpacity = 0;
+    if(t < tApproach){
+      const raw = t/tApproach, k = 1 - Math.pow(1-raw,3);   // travel to the corner
+      const fx = sw.fromX==null ? sw.sx : sw.fromX, fy = sw.fromY==null ? sw.sy : sw.fromY;
+      x = fx + (sw.sx-fx)*k; y = fy + (sw.sy-fy)*k;
+      opacity = sw.fromX==null ? raw : Math.min(1, t/60);
+    } else if(t < tPress){
+      x = sw.sx; y = sw.sy;                                  // press and hold
+      scale = 1 - .18*((t-tApproach)/(tPress-tApproach));
+      rectScale = .05; rectOpacity = .95;
+    } else if(t < tRelease){
+      const raw = (t-tPress)/(tRelease-tPress);              // drag to opposite corner
+      const k = raw<.5 ? 4*raw*raw*raw : 1 - Math.pow(-2*raw+2,3)/2;
+      x = sw.sx + (sw.ex-sw.sx)*k; y = sw.sy + (sw.ey-sw.sy)*k;
+      scale = .88; rectScale = Math.max(k,.05); rectOpacity = 1;
+    } else {
+      x = sw.ex; y = sw.ey;                                  // released
+      const k = (t-tRelease)/(D-tRelease);
+      scale = .88 + .12*k; rectScale = 1; rectOpacity = 1-k;
+      opacity = k>.55 ? 1-(k-.55)/.45 : 1;
+    }
+    if(t >= tRelease && !sw.released){
+      sw.released = true;                                    // <-- release: reveal the box
+      if(sw.gen===pointerGen && sw.onArrive) sw.onArrive();
+    }
+    p.el.style.transform = 'translate('+x+'px,'+y+'px)';
+    p.el.style.opacity = String(Math.max(0, Math.min(1, opacity)));
+    p.arrow.style.transform = 'rotate('+sw.rot+'deg) scale('+scale+')';
+    p.rectEl.style.transform = 'scale('+rectScale+')';
+    p.rectEl.style.opacity = String(rectOpacity);
+    if(t >= D){
+      p.lastX = sw.ex; p.lastY = sw.ey; p.sweep = null;
+      p.el.style.opacity = '0'; p.rectEl.style.opacity = '0';
+    }
+  }
+  if(any) requestAnimationFrame(pointerTick); else pointerLoopRunning = false;
+}
+
+function resetBuilds(){
+  pointerGen++;
+  pointerPool.forEach(p=>{
+    p.freeAt = 0; p.sweep = null; p.lastX = null; p.lastY = null;
+    p.el.style.opacity = '0'; p.rectEl.style.opacity = '0';
+  });
+  zones.forEach(z=>z.classList.remove('built','assembling'));
+  document.querySelectorAll('.b.done').forEach(el=>el.classList.remove('done'));
+}
+
+/* ---------- assign each block a random fly-in + stagger index ---------- */
+function scatter(zone){
+  let i = 0;
+  zone.querySelectorAll('.b').forEach(el=>{
+    el.style.setProperty('--i', i++);
+    const dx = (Math.random()*220-110)|0, dy = (Math.random()*160-110)|0;
+    el.style.setProperty('--dx', dx+'px');
+    el.style.setProperty('--dy', dy+'px');
+    el.style.setProperty('--rot', ((Math.random()*14-7)).toFixed(1)+'deg');
+    const inner = el.querySelector(':scope > .in');
+    if(inner){
+      inner.style.setProperty('--dx2', ((Math.random()*90-45)|0)+'px');
+      inner.style.setProperty('--dy2', ((Math.random()*70-20)|0)+'px');
+    }
+  });
+  return i;
+}
+zones.forEach(scatter);
+
+function setStatus(txt, pct){
+  if(statusText) statusText.textContent = txt;
+  if(progressBar) progressBar.style.width = pct+'%';
+}
+
+function buildZone(zone, silent){
+  if(zone.classList.contains('built')) return Promise.resolve();
+  const boxes = [...zone.querySelectorAll('.b')];
+  zone.classList.add('assembling');
+  if(!silent) setStatus(zone.dataset.status || 'Building…', Math.round(((zones.indexOf(zone)+1)/zones.length)*100));
+
+  if(reduced){
+    boxes.forEach(b=>b.classList.add('done'));
+    zone.classList.add('built');
+    return Promise.resolve();
+  }
+
+  /* Pointers reveal the boxes: one (or more, on big boxes) cursor sweeps
+     each box from a corner to the opposite corner, and the box's content
+     pops in when the pointer lands. */
+  const gen = pointerGen;
+  return new Promise(res=>{
+    if(!boxes.length){ zone.classList.add('built'); return res(); }
+    let pending = boxes.length;
+    const finishBox = box => () => {
+      if(gen !== pointerGen || box.classList.contains('done')) return;
+      box.classList.add('done');
+      if(--pending === 0){
+        setTimeout(()=>{ if(gen===pointerGen) zone.classList.add('built'); res(); }, 500);   // 350ms x1.43
+      }
+    };
+    /* Queue every sweep through the 12-pointer pool: each request takes
+       the pointer that frees up soonest, so the same 12 cursors are
+       reused box after box along the page (waiting a beat if all busy).
+       Trigger drags (k=0) reveal their box on mouse release; extra
+       drags on big boxes are decorative. Timings x1.43 (30% slower). */
+    const now = performance.now();
+    const requests = [];
+    boxes.forEach((box,i)=>{
+      const rect = docRect(box);
+      const area = rect.w * rect.h;
+      const ptrCount = area > 120000 ? 3 : area > 45000 ? 2 : 1;
+      for(let k=0; k<ptrCount; k++){
+        requests.push({box, rect, pairIdx:i+k, earliest: now + i*79 + k*200, trigger:k===0});
+      }
+    });
+    requests.sort((a,b)=> a.earliest-b.earliest || ((b.trigger?1:0)-(a.trigger?1:0)));
+    for(const req of requests){
+      const arrive = req.trigger ? finishBox(req.box) : null;
+      let pointer = null;
+      for(const p of pointerPool){ if(!pointer || p.freeAt < pointer.freeAt) pointer = p; }
+      if(!pointer){ if(arrive) setTimeout(arrive, (req.earliest-now) + 1430); continue; }
+      const start = Math.max(req.earliest, pointer.freeAt);
+      pointer.freeAt = start + 886 + 140;   // sweep + breather before reuse
+      scheduleSweep(pointer, req.rect, req.pairIdx, start, 886, arrive, gen);
+      if(arrive) setTimeout(arrive, (start-now) + 886 + 200);   // safety net after queued sweep
+    }
+  });
+}
+
+/* ---------- build sections when their top passes just below mid-window ---------- */
+if(reduced){
+  zones.forEach(z=>buildZone(z, true));
+  setStatus('Built instantly — reduced motion is on', 100);
+}else{
+  /* Delay the first build until the page has fully loaded, plus a
+     1-second settle, so everything (fonts, images, layout) is ready
+     before the pointers start. A 4s cap guarantees the build starts
+     even if some resource is slow to finish loading. */
+  let initialStarted = false;
+  const startInitialBuild = () => {
+    if(initialStarted) return;
+    initialStarted = true;
+    const io = new IntersectionObserver(entries=>{
+      entries.forEach(e=>{ if(e.isIntersecting){ buildZone(e.target); io.unobserve(e.target);} });
+    }, TRIGGER_OPTS);
+    zones.forEach(z=>io.observe(z));
+    setTimeout(()=>setStatus('Scroll — watch it build itself', 4), 571);
+  };
+  if(document.readyState === 'complete'){
+    setTimeout(startInitialBuild, 1000);
+  }else{
+    addEventListener('load', ()=>{
+      setStatus('Page loaded — starting build…', 2);
+      setTimeout(startInitialBuild, 1000);
+    }, {once:true});
+    setTimeout(startInitialBuild, 4000);   // safety cap if load stalls
+  }
+}
+
+/* ---------- replay ---------- */
+function replay(){
+  tourToken++;
+  resetBuilds();
+  zones.forEach(z=>scatter(z));
+  window.scrollTo({top:0, behavior: reduced?'auto':'smooth'});
+  setStatus('Rebuilding from scratch…', 0);
+  setTimeout(()=>buildZone(zones[0]), reduced?0:643);
+  zones.slice(1).forEach(z=>{
+    const obs = new IntersectionObserver((es,o)=>{ es.forEach(e=>{ if(e.isIntersecting){ buildZone(e.target); o.unobserve(e.target);} }); }, TRIGGER_OPTS);
+    obs.observe(z);
+  });
+}
+document.getElementById('replayBtn').addEventListener('click', replay);
+
+/* ---------- auto-tour: scrolls + builds, like the 31s video ---------- */
+async function tour(){
+  const my = ++tourToken;
+  resetBuilds();
+  zones.forEach(z=>scatter(z));
+  setStatus('Auto-tour: building the whole site…', 0);
+  for(let idx=0; idx<zones.length; idx++){
+    if(my!==tourToken) return;
+    const zone = zones[idx];
+    zone.scrollIntoView({behavior: reduced?'auto':'smooth', block:'start'});
+    await new Promise(r=>setTimeout(r, reduced?100:1214));
+    if(my!==tourToken) return;
+    await buildZone(zone);
+    await new Promise(r=>setTimeout(r, reduced?100:3429));
+  }
+  if(my===tourToken) setStatus('Build complete ✓ — replay anytime', 100);
+}
+document.getElementById('tourBtn').addEventListener('click', tour);
+document.getElementById('tourBtn2')?.addEventListener('click', tour);
+['wheel','touchstart'].forEach(ev=>addEventListener(ev, ()=>{ tourToken++; }, {passive:true}));
+
+/* ============================================================
+   Floating coloured bits (background canvas)
+   ============================================================ */
+(function bits(){
+  const c = document.getElementById('bits'); if(!c || reduced) return;
+  const ctx = c.getContext('2d');
+  const COLORS = ['#ffe600','#7ee787','#7dd3fc','#ff7b72','#d2a8ff','#f4f4f0'];
+  let W,H,parts=[];
+  function resize(){
+    W = c.width = innerWidth; H = c.height = innerHeight;
+    parts = Array.from({length: Math.min(90, W/14)}, ()=>({
+      x:Math.random()*W, y:Math.random()*H, s:3+Math.random()*5,
+      vx:(Math.random()-.5)*.25, vy:-(.11+Math.random()*.35),
+      r:Math.random()*Math.PI, vr:(Math.random()-.5)*.014,
+      c:COLORS[(Math.random()*COLORS.length)|0], shape:(Math.random()*3)|0, a:.35+Math.random()*.6
+    }));
+  }
+  resize(); addEventListener('resize', resize);
+  (function tick(){
+    ctx.clearRect(0,0,W,H);
+    for(const p of parts){
+      p.x+=p.vx; p.y+=p.vy; p.r+=p.vr;
+      if(p.y<-12){p.y=H+12;p.x=Math.random()*W} if(p.x<-12)p.x=W+12; if(p.x>W+12)p.x=-12;
+      ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.r); ctx.globalAlpha=p.a; ctx.fillStyle=p.c;
+      if(p.shape===0) ctx.fillRect(-p.s/2,-p.s/2,p.s,p.s*.62);
+      else if(p.shape===1){ ctx.beginPath(); ctx.arc(0,0,p.s/2,0,7); ctx.fill(); }
+      else { ctx.beginPath(); ctx.moveTo(0,-p.s/2); ctx.lineTo(p.s/2,p.s/2); ctx.lineTo(-p.s/2,p.s/2); ctx.closePath(); ctx.fill(); }
+      ctx.restore();
+    }
+    requestAnimationFrame(tick);
+  })();
+})();
+
+/* ============================================================
+   Particle-word finale — dots scatter and re-form words,
+   like "RAVI / ♥ / FOLLOW" in the video.
+   Edit WORDS to change what it spells.
+   ============================================================ */
+(function wordParticles(){
+  const c = document.getElementById('wordCanvas'); if(!c) return;
+  const ctx = c.getContext('2d');
+  const WORDS = ['GOW', 'RUN', 'BLOCK'];
+  const COLORS = ['#f4f4f0','#f4f4f0','#f4f4f0','#f4f4f0','#f4f4f0','#f4f4f0','#f4f4f0','#f4f4f0','#f4f4f0','#f4f4f0','#ffe600','#7dd3fc'];
+  let W,H,particles=[],targets=[],wi=0,running=false,mouse={x:-999,y:-999},retargetAt=performance.now();
+
+  function sample(word){
+    const off = document.createElement('canvas'); off.width=W; off.height=H;
+    const o = off.getContext('2d');
+    const fs = Math.min(H*0.62, W/(word.length*0.62));
+    o.font = fs+'px Anton, "Arial Narrow", sans-serif';
+    o.textAlign='center'; o.textBaseline='middle'; o.fillStyle='#fff';
+    o.fillText(word, W/2, H/2+2);
+    const data = o.getImageData(0,0,W,H).data, pts=[];
+    const gap = Math.max(3, Math.round(W/340));
+    for(let y=0;y<H;y+=gap) for(let x=0;x<W;x+=gap){
+      if(data[(y*W+x)*4+3] > 128) pts.push({x,y});
+    }
+    return pts;
+  }
+  function retarget(){
+    targets = sample(WORDS[wi % WORDS.length]); wi++;
+    particles = targets.map((t,i)=>particles[i] || {
+      x:Math.random()*W, y:Math.random()*H,
+      c:COLORS[(Math.random()*COLORS.length)|0], s:1.25+Math.random()*1.25
+    });
+    particles.forEach((p,i)=>{
+      p.sx=p.x; p.sy=p.y; p.tx=targets[i].x; p.ty=targets[i].y;
+      p.delay=Math.random()*.5;                // staggered launch (x1.43 slowed)
+    });
+    retargetAt=performance.now();
+  }
+  function resize(){ const r=c.getBoundingClientRect(); W=c.width=r.width; H=c.height=r.height; retarget(); }
+  resize(); addEventListener('resize', resize);
+  setInterval(()=>{ if(running) retarget(); }, 6571);
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(()=>retarget());
+
+  c.addEventListener('pointermove', e=>{ const r=c.getBoundingClientRect(); mouse.x=e.clientX-r.left; mouse.y=e.clientY-r.top; });
+  c.addEventListener('pointerleave', ()=>{ mouse.x=-999; mouse.y=-999; });
+
+  new IntersectionObserver(es=>{ running = es[0].isIntersecting; }, {threshold:.15}).observe(c);
+
+  (function tick(){
+    if(running){
+      ctx.clearRect(0,0,W,H);
+      const now=(performance.now()-retargetAt)/1000;
+      for(const p of particles){
+        // wall-clock interpolation: the word always snaps together ~1.5s
+        // after a change, even if frames are throttled
+        let k=Math.min(1,Math.max(0,(now-(p.delay||0))/1.07)); k=1-Math.pow(1-k,3);
+        let tx=p.sx+(p.tx-p.sx)*k, ty=p.sy+(p.ty-p.sy)*k;
+        if(k<1){ tx+=(Math.random()-.5)*7*(1-k); ty+=(Math.random()-.5)*7*(1-k); }
+        const dx=tx-mouse.x, dy=ty-mouse.y, d=Math.hypot(dx,dy);
+        if(d<64 && d>0){ tx+=dx/d*(64-d)*.6; ty+=dy/d*(64-d)*.6; }
+        p.x=tx; p.y=ty;
+        ctx.globalAlpha=.95; ctx.fillStyle=p.c;
+        ctx.beginPath(); ctx.arc(p.x,p.y,p.s,0,7); ctx.fill();
+      }
+    }
+    requestAnimationFrame(tick);
+  })();
+})();
+
+document.getElementById('footYear').textContent = new Date().getFullYear();
+})();
+</script>
+</body>
+</html>
