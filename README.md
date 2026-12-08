@@ -12,8 +12,8 @@ step, no dependencies besides optional Google Fonts).
 
 - **Watch it build itself** (top-right) — auto-tour that scrolls through the
   page building each section, like the video.
-- **↻ Replay build** — tears everything down to wireframe skeletons and
-  rebuilds.
+- **↻ Replay build** — tears everything down (content hides, no skeleton
+  boxes are drawn) and rebuilds via the pointer drags.
 - Scrolling normally also builds each section as it enters view.
 - The finale’s particle words (`IGNACIO ♥ GAME ON`) and the floating
   coloured bits are canvas effects; move the mouse over the words to scatter them.
@@ -22,8 +22,9 @@ step, no dependencies besides optional Google Fonts).
 
 Every animated block is `<div class="b"><div class="in">…</div></div>`:
 
-1. `.assembling` — the block flies in from a random offset/rotation as a blue
-   wireframe “skeleton” (its `::before`), staggered by index (`--i`).
+1. `.assembling` — the block flies in invisibly from a random
+   offset/rotation (no skeleton box is drawn), staggered by index (`--i`),
+   while its pointer drags over it.
 2. **Reveal pointers** — a fixed pool of **12 named cursors** (pip, zig,
    nova, hex, echo, pixel, bits, momo, aria, cursor-8, rex, luna), reused
    all along the page: each drag takes the soonest-free pointer, which
