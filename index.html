@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ignacio Giordano Margni — A Website That Builds Itself</title>
+<meta name="description" content="A portfolio that assembles itself: pieces fly in, wireframe skeletons snap together, then content fills in — section by section.">
+<script>document.documentElement.classList.add('js');</script>
+<!-- ============================================================
+     HOW TO CUSTOMISE
+     This is ONE file. Search for the sections below and edit
+     the text directly:
+       HERO        -> name, role, intro, stats
+       HOW I GOT HERE -> the 4 focus rows
+       SHIPPED     -> the 3 project cards (image, title, blurb, link)
+       BUILD WITH  -> the stack pills
+       CONTACT     -> button + link
+     The particle words in the footer are set in the JS
+     `WORDS` list near the bottom of the file.
+     ============================================================ -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#060606; --panel:#101010; --panel-2:#151515; --line:#262626;
+  --ink:#f4f4f0; --ink-2:#a8a8a2; --ink-3:#6f6f6a;
+  --yellow:#ffe600; --blue:#7dd3fc; --green:#7ee787; --red:#ff7b72; --purple:#d2a8ff;
+  --font:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --display:"Anton","Arial Narrow",sans-serif;
+  --mono:"JetBrains Mono",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.55;overflow-x:clip}
+::selection{background:var(--yellow);color:#000}
+a{color:inherit}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+:focus-visible{outline:2px solid var(--yellow);outline-offset:3px;border-radius:4px}
+h1,h2,h3,p,ul{margin:0}
+ul{padding:0;list-style:none}
+img{display:block;max-width:100%}
+
+/* ---------- floating coloured bits (the little pieces in the video) ---------- */
+#bits{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.85}
+.wrap{position:relative;z-index:1;max-width:1120px;margin:0 auto;padding:0 22px}
+
+/* ---------- top bar ---------- */
+.topbar{position:sticky;top:0;z-index:50;background:rgba(6,6,6,.82);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.topbar__in{max-width:1120px;margin:0 auto;padding:10px 22px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.brand{font-family:var(--mono);font-size:12px;letter-spacing:.08em;font-weight:600}
+.brand b{color:var(--yellow)}
+.status{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;color:var(--ink-2);text-transform:uppercase}
+.status .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:7px;vertical-align:1px}
+.topbar__btns{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:13px;font-weight:600;text-decoration:none;transition:transform .15s,background .15s,border-color .15s}
+.btn:hover{transform:translateY(-1px);border-color:#3d3d3d;background:var(--panel-2)}
+.btn--yellow{background:var(--yellow);color:#000;border-color:var(--yellow)}
+.btn--yellow:hover{background:#fff35c;border-color:#fff35c}
+.progress{height:2px;background:transparent}
+.progress i{display:block;height:100%;width:0;background:var(--yellow);transition:width .4s}
+
+/* ---------- sections ---------- */
+section{padding:96px 0 30px;scroll-margin-top:80px}
+.kicker{font-family:var(--mono);font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--ink-2)}
+.kicker .n{color:var(--yellow)}
+
+/* ============================================================
+   THE SELF-BUILDING EFFECT
+   Every animated block is:
+     <div class="b"><div class="in"> ...real content... </div></div>
+   Phase 1 (.assembling): the block flies in as a blue wireframe
+     skeleton (its ::before) — exactly like the video.
+   Phase 2 (.built): skeleton fades, real content pops in
+     from a random offset/rotation, staggered per block (--i).
+   ============================================================ */
+.js .b{position:relative;opacity:0;transform:translate3d(var(--dx,40px),var(--dy,-30px),0) rotate(var(--rot,4deg)) scale(.86);transition:transform .75s cubic-bezier(.22,1.4,.36,1) calc(var(--i,0)*75ms),opacity .45s ease calc(var(--i,0)*75ms)}
+.js .b::before{content:"";position:absolute;inset:-6px;border:1px solid rgba(125,211,252,.6);border-radius:6px;pointer-events:none;opacity:0;transition:opacity .3s ease,transform .5s ease;
+  background:repeating-linear-gradient(0deg,rgba(125,211,252,.16) 0 9px,rgba(125,211,252,.03) 9px 21px),repeating-linear-gradient(90deg,rgba(125,211,252,.10) 0 26px,transparent 26px 58px)}
+.js .b>.in{display:block;opacity:0;transform:translate3d(var(--dx2,24px),var(--dy2,18px),0) rotate(calc(var(--rot,4deg)*-.6)) scale(.92);transition:opacity .45s ease,transform .65s cubic-bezier(.22,1.45,.36,1)}
+.js .zone.assembling .b{opacity:1;transform:translate3d(0,0,0) rotate(0deg) scale(1)}
+.js .zone.assembling .b::before{opacity:1}
+.js .zone.built .b::before{opacity:0;transform:scale(1.05)}
+.js .zone.built .b>.in{opacity:1;transform:translate3d(0,0,0) rotate(0deg) scale(1);transition-delay:calc(560ms + var(--i,0)*75ms)}
+/* pieces that should pop even above the skeleton (chips, dots) stay snappy */
+.js .zone.built .b>.in.pop{transition-delay:calc(300ms + var(--i,0)*75ms)}
+
+/* ---------- hero ---------- */
+.hero{padding-top:74px}
+.hero__top{display:flex;align-items:flex-end;gap:26px;flex-wrap:wrap}
+.display{font-family:var(--display);text-transform:uppercase;line-height:.92;letter-spacing:.015em}
+.display--game{font-size:clamp(3.2rem,11vw,8.5rem);color:transparent;-webkit-text-stroke:2px var(--ink)}
+.display--dev{font-size:clamp(3.2rem,11.5vw,9rem);color:transparent;-webkit-text-stroke:2px var(--ink)}
+.name-row{display:flex;align-items:center;gap:12px;margin-top:18px;flex-wrap:wrap}
+.name{font-family:var(--display);font-size:clamp(1.4rem,3.4vw,2.2rem);letter-spacing:.06em;text-transform:uppercase}
+.dots{display:inline-flex;gap:5px}
+.dots i{width:9px;height:9px;border-radius:50%}
+.dots i:nth-child(1){background:var(--yellow)} .dots i:nth-child(2){background:var(--green)}
+.dots i:nth-child(3){background:var(--blue)} .dots i:nth-child(4){background:var(--red)}
+.role-tag{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;border:1px solid var(--line);border-radius:999px;padding:6px 12px;color:var(--ink-2)}
+.hero__cols{display:grid;gap:34px;margin-top:44px}
+@media(min-width:820px){.hero__cols{grid-template-columns:1.25fr .75fr}}
+.hero__lede{font-size:clamp(1.05rem,2vw,1.3rem);color:var(--ink-2);max-width:34em}
+.hero__lede strong{color:var(--ink)}
+.hero__lede .hl{background:var(--yellow);color:#000;padding:0 .25em;border-radius:3px;font-weight:700}
+.avatar-card{display:flex;align-items:center;gap:18px;border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:18px}
+.avatar{flex:none;width:92px;height:92px;border-radius:50%;background:var(--yellow);color:#000;display:grid;place-items:center;font-family:var(--display);font-size:2rem;letter-spacing:.03em;border:3px solid #000;box-shadow:0 0 0 2px var(--yellow)}
+.avatar-card p{font-size:.92rem;color:var(--ink-2)}
+.avatar-card p b{color:var(--ink);display:block;font-size:1rem}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:34px;border-top:1px solid var(--line);padding-top:24px}
+.stat .v{font-family:var(--display);font-size:clamp(1.3rem,3vw,2rem);letter-spacing:.03em}
+.stat .v em{font-style:normal;color:var(--yellow)}
+.stat .k{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);margin-top:4px}
+.hero__cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:30px}
+.scroll-hint{margin-top:44px;font-family:var(--mono);font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-3)}
+.scroll-hint span{display:inline-block;animation:bob 1.8s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(5px)}}
+
+/* ---------- section headings ---------- */
+.sec-head{display:flex;flex-direction:column;align-items:flex-start;gap:10px;margin-bottom:30px}
+.sec-title{font-family:var(--display);font-size:clamp(1.9rem,5vw,3.2rem);text-transform:uppercase;letter-spacing:.02em;line-height:1}
+.sec-note{font-family:var(--mono);font-size:11px;color:var(--ink-3);letter-spacing:.08em;text-transform:uppercase}
+
+/* ---------- timeline ---------- */
+.timeline{border-top:1px solid var(--line)}
+.t-row{padding:20px 4px;border-bottom:1px solid var(--line)}
+.js .zone .t-row>.in{display:grid;gap:6px}
+@media(min-width:720px){.js .zone .t-row>.in{grid-template-columns:120px 1fr 1.5fr;gap:20px;align-items:baseline}}
+.t-row .num{font-family:var(--mono);font-size:12px;color:var(--yellow);letter-spacing:.1em}
+.t-row h3{font-size:1.05rem}
+.t-row p{color:var(--ink-2);font-size:.95rem}
+
+/* ---------- project cards ---------- */
+.cards{display:grid;gap:18px}
+@media(min-width:820px){.cards{grid-template-columns:repeat(3,1fr)}}
+.card{display:flex;flex-direction:column;border:1px solid var(--line);background:var(--panel);border-radius:14px;overflow:hidden;text-decoration:none;transition:transform .2s,border-color .2s}
+.card:hover{transform:translateY(-4px);border-color:#3d3d3d}
+.card__media{aspect-ratio:16/10;background:var(--panel-2);overflow:hidden}
+.card__media img{width:100%;height:100%;object-fit:cover}
+.card__icon{width:100%;height:100%;display:grid;place-items:center;font-family:var(--display);font-size:1.6rem;color:var(--yellow);letter-spacing:.05em;text-align:center;padding:16px}
+.card__body{padding:18px}
+.card__body h3{font-size:1.05rem;margin-bottom:6px}
+.card__body p{font-size:.9rem;color:var(--ink-2)}
+.card__tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.tag{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;border:1px solid var(--line);border-radius:999px;padding:4px 9px;color:var(--ink-2)}
+.card__go{margin-top:14px;font-weight:700;font-size:.88rem;color:var(--yellow)}
+
+/* ---------- stack rows ---------- */
+.stack{border-top:1px solid var(--line)}
+.s-row{padding:18px 4px;border-bottom:1px solid var(--line)}
+.js .zone .s-row>.in{display:flex;flex-direction:column;gap:8px}
+@media(min-width:720px){.js .zone .s-row>.in{display:grid;grid-template-columns:170px 1fr;gap:18px;align-items:start}}
+.s-row .lab{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-3);padding-top:5px}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pill{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:7px 13px;font-size:.88rem;font-weight:600}
+.pill--hot{background:var(--yellow);color:#000;border-color:var(--yellow)}
+
+/* ---------- contact / particle finale ---------- */
+.contact{text-align:center;padding-bottom:110px}
+#wordCanvas{width:100%;height:190px;display:block;margin:0 auto}
+.contact h2{font-family:var(--display);font-size:clamp(1.7rem,4.6vw,2.9rem);text-transform:uppercase;letter-spacing:.02em}
+.contact p{color:var(--ink-2);margin:12px auto 24px;max-width:36em}
+.foot{border-top:1px solid var(--line);padding:22px 0 34px;display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
+
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  .js .b,.js .b>.in{opacity:1!important;transform:none!important;transition:none!important}
+  .js .b::before{display:none}
+  .scroll-hint span{animation:none}
+}
+</style>
+</head>
+<body>
+<canvas id="bits" aria-hidden="true"></canvas>
+
+<header class="topbar">
+  <div class="topbar__in">
+    <div class="brand">IGNACIO<b>.</b>MARGNI <span style="color:var(--ink-3)">/ GAME DEVELOPER</span></div>
+    <div class="status"><span class="dot"></span><span id="statusText">warming up the build…</span></div>
+    <div class="topbar__btns">
+      <button class="btn" id="replayBtn" type="button">↻ Replay build</button>
+      <button class="btn btn--yellow" id="tourBtn" type="button">▶ Watch it build itself</button>
+    </div>
+  </div>
+  <div class="progress" aria-hidden="true"><i id="progressBar"></i></div>
+</header>
+
+<main class="wrap">
+
+  <!-- ================= HERO ================= -->
+  <section class="hero zone" data-zone="hero" data-status="Assembling hero…">
+    <p class="kicker b"><span class="in">Hello world, I&rsquo;m</span></p>
+    <div class="hero__top">
+      <h1>
+        <span class="b" style="display:block"><span class="in display display--game">Game</span></span>
+        <span class="b" style="display:block"><span class="in display display--dev">Developer</span></span>
+      </h1>
+    </div>
+    <div class="name-row">
+      <span class="b"><span class="in pop dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span>
+      <span class="b"><span class="in name">Ignacio.</span></span>
+      <span class="b"><span class="in role-tag">Gameplay · 3D Animation · Multiplayer</span></span>
+    </div>
+
+    <div class="hero__cols">
+      <div>
+        <p class="b hero__lede"><span class="in">I build <strong>gameplay systems</strong>, <strong>3D animation</strong> and <strong>multiplayer networking</strong> in <span class="hl">Godot&nbsp;4</span> — and the patience to test them with real players.</span></p>
+        <div class="hero__cta">
+          <span class="b"><span class="in"><a class="btn btn--yellow" href="../portfolio/index.html">Open the full portfolio →</a></span></span>
+          <span class="b"><span class="in"><button class="btn" id="tourBtn2" type="button">▶ Auto-tour the build</button></span></span>
+        </div>
+      </div>
+      <div class="b avatar-card">
+        <span class="in" style="display:flex;align-items:center;gap:18px">
+          <span class="avatar" aria-hidden="true">IG</span>
+          <p><b>Ignacio Giordano Margni</b>Game developer focused on the systems between the player&rsquo;s input and what happens on screen.</p>
+        </span>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="b stat"><span class="in"><span class="v">Godot <em>4</em></span><span class="k" style="display:block">Engine of choice</span></span></div>
+      <div class="b stat"><span class="in"><span class="v">3D <em>Anim</em></span><span class="k" style="display:block">Root motion &amp; rigs</span></span></div>
+      <div class="b stat"><span class="in"><span class="v">Net<em>code</em></span><span class="k" style="display:block">Multiplayer systems</span></span></div>
+    </div>
+    <p class="b scroll-hint"><span class="in">Scroll — watch it build ↓</span></p>
+  </section>
+
+  <!-- ================= HOW I GOT HERE ================= -->
+  <section class="zone" data-zone="how" data-status="Building “How I got here”…">
+    <div class="sec-head">
+      <span class="b"><span class="in kicker"><span class="n">01</span> — The path</span></span>
+      <h2 class="b sec-title"><span class="in">How I got here</span></h2>
+    </div>
+    <div class="timeline">
+      <div class="b t-row"><span class="in"><span class="num">STEP / 01</span><h3>Gameplay systems first</h3><p>Combat, movement and state machines — the rules a game lives by, built to be tweaked, broken and rebuilt.</p></span></div>
+      <div class="b t-row"><span class="in"><span class="num">STEP / 02</span><h3>Then 3D animation</h3><p>Root motion, pivot cameras and animation that actually matches what the character is doing.</p></span></div>
+      <div class="b t-row"><span class="in"><span class="num">STEP / 03</span><h3>Then multiplayer</h3><p>Networking the fun without losing it — authority, replication and lag that doesn&rsquo;t ruin the moment.</p></span></div>
+      <div class="b t-row"><span class="in"><span class="num">STEP / 04</span><h3>Tested with real players</h3><p>Nothing ships on assumptions. Real input, real feedback, real fixes.</p></span></div>
+    </div>
+  </section>
+
+  <!-- ================= THINGS I'VE SHIPPED ================= -->
+  <section class="zone" data-zone="shipped" data-status="Shipping projects in…">
+    <div class="sec-head">
+      <span class="b"><span class="in kicker"><span class="n">02</span> — Selected work</span></span>
+      <h2 class="b sec-title"><span class="in">Things I&rsquo;ve shipped</span></h2>
+      <span class="b sec-note"><span class="in">Click a card to open it</span></span>
+    </div>
+    <div class="cards">
+
+      <span class="b" style="display:flex"><span class="in" style="display:flex;width:100%">
+        <a class="card" href="../portfolio/combat-fsm/index.html">
+          <span class="card__media"><img src="../portfolio/combat-fsm/stills/01-light-combo.png" alt="Combat FSM demo — light combo in action"></span>
+          <span class="card__body">
+            <h3>Combat FSM</h3>
+            <p>A fighting-game combat demo built around an explicit state machine — combos, blocking, hit reactions, stuns.</p>
+            <span class="card__tags"><span class="tag">Godot 4</span><span class="tag">State machines</span><span class="tag">3D combat</span></span>
+            <span class="card__go">Open showcase →</span>
+          </span>
+        </a>
+      </span></span>
+
+      <span class="b" style="display:flex"><span class="in" style="display:flex;width:100%">
+        <a class="card" href="../portfolio/index.html">
+          <span class="card__media"><span class="card__icon">ROOT<br>MOTION<br>CAMERA</span></span>
+          <span class="card__body">
+            <h3>RootMotionPivotCamera</h3>
+            <p>A pivot camera rig designed around root-motion animation, so the view follows the character&rsquo;s actual movement.</p>
+            <span class="card__tags"><span class="tag">Godot 4</span><span class="tag">Camera</span><span class="tag">Animation</span></span>
+            <span class="card__go">See it in the portfolio →</span>
+          </span>
+        </a>
+      </span></span>
+
+      <span class="b" style="display:flex"><span class="in" style="display:flex;width:100%">
+        <a class="card" href="../portfolio/index.html">
+          <span class="card__media"><span class="card__icon">FIGHT<br>SYSTEM<br>REMADE</span></span>
+          <span class="card__body">
+            <h3>Fight System Remade</h3>
+            <p>A rebuilt 3D fighting system — the combat rules taken apart and put back together cleaner, with an eye on feel.</p>
+            <span class="card__tags"><span class="tag">Godot 4.7</span><span class="tag">Gameplay</span><span class="tag">Remake</span></span>
+            <span class="card__go">See it in the portfolio →</span>
+          </span>
+        </a>
+      </span></span>
+
+    </div>
+  </section>
+
+  <!-- ================= WHAT I BUILD WITH ================= -->
+  <section class="zone" data-zone="stack" data-status="Filling in the toolbox…">
+    <div class="sec-head">
+      <span class="b"><span class="in kicker"><span class="n">03</span> — Toolbox</span></span>
+      <h2 class="b sec-title"><span class="in">What I build with</span></h2>
+    </div>
+    <div class="stack">
+      <div class="b s-row"><span class="in"><span class="lab">Engine</span><span class="pills"><span class="pill pill--hot">Godot 4</span></span></span></div>
+      <div class="b s-row"><span class="in"><span class="lab">Languages</span><span class="pills"><span class="pill">GDScript</span><span class="pill">C#</span></span></span></div>
+      <div class="b s-row"><span class="in"><span class="lab">Systems</span><span class="pills"><span class="pill">Gameplay</span><span class="pill">State machines</span><span class="pill">Multiplayer networking</span></span></span></div>
+      <div class="b s-row"><span class="in"><span class="lab">Animation</span><span class="pills"><span class="pill">3D animation</span><span class="pill">Root motion</span></span></span></div>
+      <div class="b s-row"><span class="in"><span class="lab">Workflow</span><span class="pills"><span class="pill">Git</span><span class="pill">Playtesting</span><span class="pill pill--hot">Shipping it</span></span></span></div>
+    </div>
+  </section>
+
+  <!-- ================= CONTACT / PARTICLE FINALE ================= -->
+  <section class="zone contact" data-zone="contact" data-status="Particles, assemble…">
+    <canvas id="wordCanvas" aria-label="Particles repeatedly forming the words: Ignacio, a heart, and Game On" role="img"></canvas>
+    <span class="b"><span class="in"><h2>Got something to build?</h2></span></span>
+    <span class="b"><span class="in"><p>A game system, a character controller, a multiplayer headache — bring it. The pieces fly in from there.</p></span></span>
+    <span class="b"><span class="in pop"><a class="btn btn--yellow" href="../portfolio/index.html" style="font-size:1rem;padding:13px 24px">Say hello →</a></span></span>
+  </section>
+
+  <footer class="foot">
+    <span>Ignacio Giordano Margni — built by a website that builds itself</span>
+    <span id="footYear">2026</span>
+  </footer>
+</main>
+
+<script>
+(function(){
+"use strict";
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const statusText = document.getElementById('statusText');
+const progressBar = document.getElementById('progressBar');
+const zones = [...document.querySelectorAll('.zone')];
+let tourToken = 0;
+
+/* ---------- assign each block a random fly-in + stagger index ---------- */
+function scatter(zone){
+  let i = 0;
+  zone.querySelectorAll('.b').forEach(el=>{
+    el.style.setProperty('--i', i++);
+    const dx = (Math.random()*220-110)|0, dy = (Math.random()*160-110)|0;
+    el.style.setProperty('--dx', dx+'px');
+    el.style.setProperty('--dy', dy+'px');
+    el.style.setProperty('--rot', ((Math.random()*14-7)).toFixed(1)+'deg');
+    const inner = el.querySelector(':scope > .in');
+    if(inner){
+      inner.style.setProperty('--dx2', ((Math.random()*90-45)|0)+'px');
+      inner.style.setProperty('--dy2', ((Math.random()*70-20)|0)+'px');
+    }
+  });
+  return i;
+}
+zones.forEach(scatter);
+
+function setStatus(txt, pct){
+  if(statusText) statusText.textContent = txt;
+  if(progressBar) progressBar.style.width = pct+'%';
+}
+
+function buildZone(zone, silent){
+  if(zone.classList.contains('built')) return Promise.resolve();
+  zone.classList.add('assembling');
+  if(!silent) setStatus(zone.dataset.status || 'Building…', Math.round(((zones.indexOf(zone)+1)/zones.length)*100));
+  return new Promise(res=>{
+    setTimeout(()=>{ zone.classList.add('built'); res(); }, reduced ? 0 : 620);
+  });
+}
+
+/* ---------- build sections as they enter the viewport ---------- */
+if(reduced){
+  zones.forEach(z=>buildZone(z, true));
+  setStatus('Built instantly — reduced motion is on', 100);
+}else{
+  const io = new IntersectionObserver(entries=>{
+    entries.forEach(e=>{ if(e.isIntersecting){ buildZone(e.target); io.unobserve(e.target);} });
+  }, {threshold:.22});
+  zones.forEach(z=>io.observe(z));
+  setTimeout(()=>setStatus('Scroll — watch it build itself', 4), 400);
+}
+
+/* ---------- replay ---------- */
+function replay(){
+  tourToken++;
+  zones.forEach(z=>{ z.classList.remove('built','assembling'); scatter(z); });
+  window.scrollTo({top:0, behavior: reduced?'auto':'smooth'});
+  setStatus('Rebuilding from scratch…', 0);
+  setTimeout(()=>buildZone(zones[0]), reduced?0:450);
+  zones.slice(1).forEach(z=>{
+    const obs = new IntersectionObserver((es,o)=>{ es.forEach(e=>{ if(e.isIntersecting){ buildZone(e.target); o.unobserve(e.target);} }); }, {threshold:.22});
+    obs.observe(z);
+  });
+}
+document.getElementById('replayBtn').addEventListener('click', replay);
+
+/* ---------- auto-tour: scrolls + builds, like the 31s video ---------- */
+async function tour(){
+  const my = ++tourToken;
+  zones.forEach(z=>{ z.classList.remove('built','assembling'); scatter(z); });
+  setStatus('Auto-tour: building the whole site…', 0);
+  for(let idx=0; idx<zones.length; idx++){
+    if(my!==tourToken) return;
+    const zone = zones[idx];
+    zone.scrollIntoView({behavior: reduced?'auto':'smooth', block:'start'});
+    await new Promise(r=>setTimeout(r, reduced?100:850));
+    if(my!==tourToken) return;
+    await buildZone(zone);
+    await new Promise(r=>setTimeout(r, reduced?100:2400));
+  }
+  if(my===tourToken) setStatus('Build complete ✓ — replay anytime', 100);
+}
+document.getElementById('tourBtn').addEventListener('click', tour);
+document.getElementById('tourBtn2')?.addEventListener('click', tour);
+['wheel','touchstart'].forEach(ev=>addEventListener(ev, ()=>{ tourToken++; }, {passive:true}));
+
+/* ============================================================
+   Floating coloured bits (background canvas)
+   ============================================================ */
+(function bits(){
+  const c = document.getElementById('bits'); if(!c || reduced) return;
+  const ctx = c.getContext('2d');
+  const COLORS = ['#ffe600','#7ee787','#7dd3fc','#ff7b72','#d2a8ff','#f4f4f0'];
+  let W,H,parts=[];
+  function resize(){
+    W = c.width = innerWidth; H = c.height = innerHeight;
+    parts = Array.from({length: Math.min(90, W/14)}, ()=>({
+      x:Math.random()*W, y:Math.random()*H, s:3+Math.random()*5,
+      vx:(Math.random()-.5)*.35, vy:-(.15+Math.random()*.5),
+      r:Math.random()*Math.PI, vr:(Math.random()-.5)*.02,
+      c:COLORS[(Math.random()*COLORS.length)|0], shape:(Math.random()*3)|0, a:.35+Math.random()*.6
+    }));
+  }
+  resize(); addEventListener('resize', resize);
+  (function tick(){
+    ctx.clearRect(0,0,W,H);
+    for(const p of parts){
+      p.x+=p.vx; p.y+=p.vy; p.r+=p.vr;
+      if(p.y<-12){p.y=H+12;p.x=Math.random()*W} if(p.x<-12)p.x=W+12; if(p.x>W+12)p.x=-12;
+      ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.r); ctx.globalAlpha=p.a; ctx.fillStyle=p.c;
+      if(p.shape===0) ctx.fillRect(-p.s/2,-p.s/2,p.s,p.s*.62);
+      else if(p.shape===1){ ctx.beginPath(); ctx.arc(0,0,p.s/2,0,7); ctx.fill(); }
+      else { ctx.beginPath(); ctx.moveTo(0,-p.s/2); ctx.lineTo(p.s/2,p.s/2); ctx.lineTo(-p.s/2,p.s/2); ctx.closePath(); ctx.fill(); }
+      ctx.restore();
+    }
+    requestAnimationFrame(tick);
+  })();
+})();
+
+/* ============================================================
+   Particle-word finale — dots scatter and re-form words,
+   like "RAVI / ♥ / FOLLOW" in the video.
+   Edit WORDS to change what it spells.
+   ============================================================ */
+(function wordParticles(){
+  const c = document.getElementById('wordCanvas'); if(!c) return;
+  const ctx = c.getContext('2d');
+  const WORDS = ['IGNACIO', '♥', 'GAME ON'];
+  const COLORS = ['#f4f4f0','#f4f4f0','#f4f4f0','#f4f4f0','#f4f4f0','#f4f4f0','#f4f4f0','#f4f4f0','#f4f4f0','#f4f4f0','#ffe600','#7dd3fc'];
+  let W,H,particles=[],targets=[],wi=0,running=false,mouse={x:-999,y:-999},retargetAt=performance.now();
+
+  function sample(word){
+    const off = document.createElement('canvas'); off.width=W; off.height=H;
+    const o = off.getContext('2d');
+    const fs = Math.min(H*0.62, W/(word.length*0.62));
+    o.font = fs+'px Anton, "Arial Narrow", sans-serif';
+    o.textAlign='center'; o.textBaseline='middle'; o.fillStyle='#fff';
+    o.fillText(word, W/2, H/2+2);
+    const data = o.getImageData(0,0,W,H).data, pts=[];
+    const gap = Math.max(3, Math.round(W/340));
+    for(let y=0;y<H;y+=gap) for(let x=0;x<W;x+=gap){
+      if(data[(y*W+x)*4+3] > 128) pts.push({x,y});
+    }
+    return pts;
+  }
+  function retarget(){
+    targets = sample(WORDS[wi % WORDS.length]); wi++;
+    particles = targets.map((t,i)=>particles[i] || {
+      x:Math.random()*W, y:Math.random()*H,
+      c:COLORS[(Math.random()*COLORS.length)|0], s:1.25+Math.random()*1.25
+    });
+    particles.forEach((p,i)=>{
+      p.sx=p.x; p.sy=p.y; p.tx=targets[i].x; p.ty=targets[i].y;
+      p.delay=Math.random()*.35;               // staggered launch, like the video
+    });
+    retargetAt=performance.now();
+  }
+  function resize(){ const r=c.getBoundingClientRect(); W=c.width=r.width; H=c.height=r.height; retarget(); }
+  resize(); addEventListener('resize', resize);
+  setInterval(()=>{ if(running) retarget(); }, 4600);
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(()=>retarget());
+
+  c.addEventListener('pointermove', e=>{ const r=c.getBoundingClientRect(); mouse.x=e.clientX-r.left; mouse.y=e.clientY-r.top; });
+  c.addEventListener('pointerleave', ()=>{ mouse.x=-999; mouse.y=-999; });
+
+  new IntersectionObserver(es=>{ running = es[0].isIntersecting; }, {threshold:.15}).observe(c);
+
+  (function tick(){
+    if(running){
+      ctx.clearRect(0,0,W,H);
+      const now=(performance.now()-retargetAt)/1000;
+      for(const p of particles){
+        // wall-clock interpolation: the word always snaps together ~1s
+        // after a change, even if frames are throttled
+        let k=Math.min(1,Math.max(0,(now-(p.delay||0))/.75)); k=1-Math.pow(1-k,3);
+        let tx=p.sx+(p.tx-p.sx)*k, ty=p.sy+(p.ty-p.sy)*k;
+        if(k<1){ tx+=(Math.random()-.5)*7*(1-k); ty+=(Math.random()-.5)*7*(1-k); }
+        const dx=tx-mouse.x, dy=ty-mouse.y, d=Math.hypot(dx,dy);
+        if(d<64 && d>0){ tx+=dx/d*(64-d)*.6; ty+=dy/d*(64-d)*.6; }
+        p.x=tx; p.y=ty;
+        ctx.globalAlpha=.95; ctx.fillStyle=p.c;
+        ctx.beginPath(); ctx.arc(p.x,p.y,p.s,0,7); ctx.fill();
+      }
+    }
+    requestAnimationFrame(tick);
+  })();
+})();
+
+document.getElementById('footYear').textContent = new Date().getFullYear();
+})();
+</script>
+</body>
+</html>
