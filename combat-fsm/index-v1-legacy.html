@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Combat FSM — Godot 4.7 Case Study</title>
+<meta name="description" content="A data-driven combat state machine built in Godot 4.7: 11 typed states, 5 attack resources, combo buffering, block, hit reactions, stun and death.">
+<meta name="theme-color" content="#080c14">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #080c14;
+  --bg-2: #0b111c;
+  --panel: #0d1522;
+  --panel-2: #111b2b;
+  --line: rgba(124, 216, 255, .14);
+  --line-strong: rgba(124, 216, 255, .28);
+  --ink: #e9f1fb;
+  --muted: #8ca3bd;
+  --dim: #5e748e;
+  --blue: #6cc0f7;
+  --blue-deep: #2c6f9e;
+  --orange: #e87532;
+  --orange-soft: #f2a15f;
+  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --serif: "Instrument Serif", Georgia, serif;
+  --max: 1180px;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(900px 600px at 15% -10%, rgba(44, 111, 158, .22), transparent 60%),
+    radial-gradient(700px 500px at 95% 8%, rgba(232, 117, 50, .1), transparent 60%),
+    var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(124, 216, 255, .035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(124, 216, 255, .035) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: linear-gradient(to bottom, rgba(0,0,0,.6), transparent 70%);
+  z-index: 0;
+}
+h1, h2, h3, p, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+a { color: inherit; text-decoration: none; }
+img, video { display: block; max-width: 100%; }
+::selection { background: rgba(108, 192, 247, .55); color: #061019; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; border-radius: 3px; }
+
+.wrap { width: min(var(--max), calc(100% - 40px)); margin: 0 auto; }
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-bottom: 1px solid var(--line);
+  background: rgba(8, 12, 20, .78);
+  backdrop-filter: blur(14px);
+}
+.topbar__inner {
+  width: min(var(--max), calc(100% - 40px));
+  margin: 0 auto;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.topbar__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.topbar__back:hover { color: var(--blue); }
+.topbar__title {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--blue);
+  padding-left: 18px;
+  border-left: 1px solid var(--line);
+}
+.topbar__status {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.led {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--blue);
+  box-shadow: 0 0 8px var(--blue);
+}
+
+.hero { padding: 74px 0 30px; position: relative; z-index: 1; }
+.eyebrow {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .17em;
+  text-transform: uppercase;
+  color: var(--orange-soft);
+  margin-bottom: 18px;
+}
+.eyebrow span { color: var(--dim); letter-spacing: .1em; }
+.hero__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(280px, .6fr);
+  gap: 40px;
+  align-items: end;
+}
+h1 {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(56px, 9vw, 116px);
+  line-height: .92;
+  letter-spacing: -.035em;
+}
+h1 em { color: var(--blue); font-style: italic; }
+.hero__lede {
+  margin-top: 24px;
+  max-width: 620px;
+  font-size: 17px;
+  color: var(--muted);
+}
+.hero__lede strong { color: var(--ink); font-weight: 600; }
+.hero__meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.meta-cell { background: var(--panel); padding: 14px 16px; }
+.meta-cell b {
+  display: block;
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-bottom: 4px;
+}
+.meta-cell span { font-size: 13px; color: var(--ink); }
+
+.video-shell {
+  margin: 34px 0 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #05080e;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .55), 0 0 0 1px rgba(108, 192, 247, .05) inset;
+}
+.video-shell__bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.video-shell__bar .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--orange); box-shadow: 0 0 7px var(--orange); }
+.video-shell__bar .right { margin-left: auto; color: var(--muted); }
+.video-shell video { width: 100%; aspect-ratio: 16 / 9; background: #05080e; }
+
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  margin: 26px 0 0;
+}
+.stat { background: var(--panel); padding: 20px 18px; }
+.stat strong {
+  display: block;
+  font-family: var(--serif);
+  font-size: 40px;
+  font-weight: 400;
+  line-height: 1;
+  color: var(--blue);
+}
+.stat span {
+  display: block;
+  margin-top: 8px;
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.section { padding: 76px 0 0; position: relative; z-index: 1; }
+.section__head {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding-bottom: 14px;
+  margin-bottom: 28px;
+  border-bottom: 1px solid var(--line);
+}
+.section__index {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--orange);
+}
+.section__head h2 {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+.section__head p {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .08em;
+  color: var(--dim);
+  text-align: right;
+}
+
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.card {
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  transition: border-color .2s ease, transform .2s ease;
+}
+.card:hover { border-color: var(--line-strong); transform: translateY(-2px); }
+.card__media { position: relative; background: #05080e; border-bottom: 1px solid var(--line); }
+.card__media img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.card__num {
+  position: absolute;
+  top: 12px; left: 12px;
+  padding: 3px 7px;
+  border: 1px solid rgba(108, 192, 247, .35);
+  border-radius: 3px;
+  background: rgba(5, 8, 14, .78);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .12em;
+  color: var(--blue);
+  backdrop-filter: blur(4px);
+}
+.card__body { padding: 18px 18px 20px; }
+.card__body h3 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+}
+.card__body p { margin-top: 7px; font-size: 13px; color: var(--muted); }
+.card__tag {
+  display: inline-block;
+  margin-top: 12px;
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--orange-soft);
+}
+.card--wide { grid-column: 1 / -1; }
+.card--wide .card__media img { aspect-ratio: 21 / 9; object-fit: cover; object-position: center 40%; }
+
+.hood {
+  display: grid;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  gap: 28px;
+  align-items: start;
+}
+.hood__media {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  background: #05080e;
+}
+.hood__media img { width: 100%; }
+.hood__copy p { color: var(--muted); font-size: 14px; }
+.hood__copy p + p { margin-top: 14px; }
+.hood__list { margin-top: 22px; display: grid; gap: 10px; }
+.hood__item {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 14px;
+  padding: 11px 0;
+  border-top: 1px dashed var(--line);
+  font-size: 13px;
+}
+.hood__item b {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--blue);
+  padding-top: 2px;
+}
+.hood__item span { color: var(--muted); }
+
+.flow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+.flow span {
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: rgba(13, 21, 34, .8);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .06em;
+  color: var(--muted);
+}
+.flow span.active { color: #061019; background: var(--blue); border-color: var(--blue); }
+
+.specs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.spec { background: var(--panel); padding: 16px 18px; }
+.spec b {
+  display: block;
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-bottom: 5px;
+}
+.spec span { font-size: 13px; }
+
+.footer {
+  margin-top: 84px;
+  border-top: 1px solid var(--line);
+  padding: 26px 0 46px;
+  position: relative;
+  z-index: 1;
+}
+.footer__inner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 24px;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .06em;
+  color: var(--dim);
+}
+.footer__links { display: flex; gap: 18px; }
+.footer__links a:hover { color: var(--blue); }
+
+@media (max-width: 900px) {
+  .hero__grid, .hood { grid-template-columns: 1fr; gap: 26px; }
+  .hero__meta { max-width: 520px; }
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  .specs { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 620px) {
+  .gallery { grid-template-columns: 1fr; }
+  .card--wide { grid-column: auto; }
+  .card--wide .card__media img { aspect-ratio: 16 / 9; }
+  .section__head p { display: none; }
+  .hood__item { grid-template-columns: 1fr; gap: 4px; }
+  .hero { padding-top: 52px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .card { transition: none; }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar__inner">
+    <a class="topbar__back" href="../index.html">← Portfolio</a>
+    <span class="topbar__title">Combat FSM</span>
+    <span class="topbar__status"><span class="led" aria-hidden="true"></span> Godot 4.7 · 60 FPS</span>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="hero">
+    <p class="eyebrow">Case study <span>/</span> Gameplay systems <span>/</span> Godot 4.7</p>
+    <div class="hero__grid">
+      <div>
+        <h1>Combat<br><em>FSM</em></h1>
+        <p class="hero__lede">A component-driven combat state machine for a 3D fighter. <strong>Eleven typed states</strong>, five data-authored attacks, buffered combos, block, hit reactions, stun and death — all driven by one transition authority and exposed to a live debug HUD.</p>
+      </div>
+      <div class="hero__meta" aria-label="Project metadata">
+        <div class="meta-cell"><b>Engine</b><span>Godot 4.7.2</span></div>
+        <div class="meta-cell"><b>Language</b><span>GDScript</span></div>
+        <div class="meta-cell"><b>Capture</b><span>1920 × 1080</span></div>
+        <div class="meta-cell"><b>Duration</b><span>1:00 · 60 FPS</span></div>
+      </div>
+    </div>
+
+    <div class="video-shell">
+      <div class="video-shell__bar">
+        <span class="dot" aria-hidden="true"></span>
+        <span>combat_fsm_showcase.mp4</span>
+        <span class="right">1920×1080 · 60 fps · 1:00</span>
+      </div>
+      <video controls playsinline preload="metadata" poster="stills/00-title.png">
+        <source src="combat-fsm-showcase-1080p60.mp4" type="video/mp4">
+        Your browser does not support MP4 video.
+      </video>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><strong>11</strong><span>Typed states</span></div>
+      <div class="stat"><strong>5</strong><span>Attack resources</span></div>
+      <div class="stat"><strong>31 / 40</strong><span>Light / heavy damage</span></div>
+      <div class="stat"><strong>1</strong><span>Transition authority</span></div>
+    </div>
+  </section>
+
+  <section class="section" id="mechanics">
+    <div class="section__head">
+      <span class="section__index">01</span>
+      <h2>Mechanics, state by state</h2>
+      <p>Captured from the 60-second showcase</p>
+    </div>
+
+    <div class="gallery">
+      <article class="card">
+        <div class="card__media"><span class="card__num">01</span><img src="stills/01-light-combo.png" alt="Light combo finisher connecting with the training dummy" loading="lazy"></div>
+        <div class="card__body">
+          <h3>Light combo</h3>
+          <p>Three-hit string — 8, 9 and 14 damage. Pressing attack inside the highlighted window buffers the next link, so the chain reads as one committed action.</p>
+          <span class="card__tag">J · J · J</span>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card__media"><span class="card__num">02</span><img src="stills/02-heavy-combo.png" alt="Heavy finisher leaving the dummy in a hurt state" loading="lazy"></div>
+        <div class="card__body">
+          <h3>Heavy combo</h3>
+          <p>Slower, heavier, 40 damage across two hits. The same buffering rules apply, with stronger stun and a much larger knockback impulse.</p>
+          <span class="card__tag">K · K</span>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card__media"><span class="card__num">03</span><img src="stills/03-block.png" alt="Player blocking an incoming heavy attack" loading="lazy"></div>
+        <div class="card__body">
+          <h3>Block</h3>
+          <p>Holding guard cuts damage to 20%, stun to 20% and knockback to 25%. A blocked hit skips the Hurt reaction entirely — the fighter keeps their footing.</p>
+          <span class="card__tag">Hold L</span>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card__media"><span class="card__num">04</span><img src="stills/04-hit-reaction.png" alt="Player interrupted into the Hurt state" loading="lazy"></div>
+        <div class="card__body">
+          <h3>Hit reaction</h3>
+          <p>A confirmed hit applies damage and knockback, then interrupts the target into Hurt. This is a real FSM transition, not a flash on the material.</p>
+          <span class="card__tag">No guard</span>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card__media"><span class="card__num">05</span><img src="stills/05-stun.png" alt="Player committed to the Stunned state with a full stun meter" loading="lazy"></div>
+        <div class="card__body">
+          <h3>Stun buildup</h3>
+          <p>Stun accumulates on a 0–1 meter and decays at 0.65 per second. Cross the threshold and the next hit commits the fighter to the longer Stunned state.</p>
+          <span class="card__tag">Stun meter</span>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card__media"><span class="card__num">06</span><img src="stills/06-death.png" alt="Dummy defeated in the Death state" loading="lazy"></div>
+        <div class="card__body">
+          <h3>Death</h3>
+          <p>At zero health the fighter commits to Death: hitbox and hurtbox shut down, the body slumps, and the HUD reports DOWN.</p>
+          <span class="card__tag">0 HP</span>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card__media"><span class="card__num">07</span><img src="stills/07-reset.png" alt="Both fighters restored to full health and Idle" loading="lazy"></div>
+        <div class="card__body">
+          <h3>Reset</h3>
+          <p>R respawns both fighters, restores health and stun, clears the death flag and returns the FSM to Idle — without touching state code.</p>
+          <span class="card__tag">R</span>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card__media"><span class="card__num">08</span><img src="stills/08-movement.png" alt="Player strafing at run speed in front of the training dummy" loading="lazy"></div>
+        <div class="card__body">
+          <h3>Movement &amp; presentation</h3>
+          <p>Camera-relative WASD with accelerated strafing and target-facing, wrapped in a debug HUD that exposes state, health, stun and the current combo link.</p>
+          <span class="card__tag">W · A · S · D</span>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="section" id="under-the-hood">
+    <div class="section__head">
+      <span class="section__index">02</span>
+      <h2>Under the hood</h2>
+      <p>One authority · small components · data resources</p>
+    </div>
+
+    <div class="hood">
+      <div class="hood__media">
+        <img src="stills/09-breakdown.png" alt="Portfolio breakdown card listing the combat components" loading="lazy">
+      </div>
+      <div class="hood__copy">
+        <p><strong>CombatFSM</strong> is the only thing that changes state. Each state is a typed node with its own enter, exit and physics update; it requests a transition, the FSM validates and performs it, and the fighter never mutates state directly.</p>
+        <p>Attacks live in <strong>AttackData</strong> resources, so damage, stun, knockback, active frames and combo windows are tuned in the inspector instead of hard-coded in a match statement.</p>
+        <div class="flow" aria-label="State flow example">
+          <span>Idle</span><span>Run</span><span class="active">Light 1</span><span class="active">Light 2</span><span class="active">Light 3</span><span>Hurt</span><span>Stunned</span><span>Death</span>
+        </div>
+        <div class="hood__list">
+          <div class="hood__item"><b>CombatFSM</b><span>Single transition authority over eleven typed state nodes.</span></div>
+          <div class="hood__item"><b>AttackData</b><span>Five resources: timing, damage, stun, knockback, combo links and pose colour.</span></div>
+          <div class="hood__item"><b>Hitbox / Hurtbox</b><span>Active-window overlap, one confirmed hit per target per swing.</span></div>
+          <div class="hood__item"><b>Fighter</b><span>Shared health, stun, facing, movement, block rules and feedback.</span></div>
+          <div class="hood__item"><b>CombatHUD</b><span>Live state, health, stun and combo readout for both fighters.</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="specs" style="margin-top:28px">
+      <div class="spec"><b>Engine</b><span>Godot 4.7.2 · Forward+</span></div>
+      <div class="spec"><b>Language</b><span>GDScript</span></div>
+      <div class="spec"><b>States</b><span>11 typed nodes</span></div>
+      <div class="spec"><b>Attacks</b><span>5 AttackData resources</span></div>
+      <div class="spec"><b>Capture</b><span>Movie Maker · 1920×1080 · 60 FPS</span></div>
+      <div class="spec"><b>Assets</b><span>Procedural primitives · no external art</span></div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap footer__inner">
+    <span>Combat FSM · Godot 4.7 · built and captured by Ignacio Giordano Margni</span>
+    <div class="footer__links">
+      <a href="../index.html">Portfolio</a>
+      <a href="https://github.com/IgnacioGiordanoMargni" target="_blank" rel="noreferrer">GitHub</a>
+      <a href="https://www.linkedin.com/in/ignaciogiordanomargni/" target="_blank" rel="noreferrer">LinkedIn</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

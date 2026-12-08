@@ -3,7 +3,9 @@
 A remake of the effect in the Short “I Built a Website That Builds Itself”
 (https://www.youtube.com/shorts/o8c0Uh1O-1A) — personalised for Ignacio
 Giordano Margni, game developer (Godot 4 · gameplay systems · 3D animation ·
-multiplayer). It lives next to, and does **not** replace, `../portfolio/`.
+multiplayer). This folder is the published portfolio (GitHub Pages):
+`index.html` at the root, with project case studies in subfolders
+currently `combat-fsm/`.
 
 ## Open it
 
@@ -53,8 +55,11 @@ Everything is in the single `index.html`:
   (image + link), stack pills, and the contact button are plain HTML —
   search for `HERO`, `HOW I GOT HERE`, `SHIPPED`, `WHAT I BUILD WITH`,
   `CONTACT`.
-- Project cards link to the existing portfolio:
-  `../portfolio/combat-fsm/index.html` and `../portfolio/index.html`;
-  the Combat FSM thumbnail uses `../portfolio/combat-fsm/stills/01-light-combo.png`.
+- The Combat FSM card links to the case-study page inside this repo,
+  `combat-fsm/index.html` (thumbnail:
+  `combat-fsm/stills/01-light-combo.png`). All links are relative, so
+  the folder works served from a domain root or a GitHub Pages
+  project-path subfolder alike. The other two project cards have no
+  pages yet and are plain (non-link) cards marked “coming soon”.
 - Particle words: the `WORDS` list in the script near the bottom.
 - Colours/fonts are CSS variables at the top of the `<style>` block.
