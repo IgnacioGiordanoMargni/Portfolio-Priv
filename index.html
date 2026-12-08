@@ -184,7 +184,7 @@ section{padding:96px 0 30px;scroll-margin-top:80px}
 <header class="topbar">
   <div class="topbar__in">
     <div class="brand">IGNACIO<b>.</b>MARGNI <span style="color:var(--ink-3)">/ GAME DEVELOPER</span></div>
-    <div class="status"><span class="dot"></span><span id="statusText">warming up the build…</span></div>
+    <div class="status"><span class="dot"></span><span id="statusText">loading the page…</span></div>
     <div class="topbar__btns">
       <button class="btn" id="replayBtn" type="button">↻ Replay build</button>
       <button class="btn btn--yellow" id="tourBtn" type="button">▶ Watch it build itself</button>
@@ -557,11 +557,29 @@ if(reduced){
   zones.forEach(z=>buildZone(z, true));
   setStatus('Built instantly — reduced motion is on', 100);
 }else{
-  const io = new IntersectionObserver(entries=>{
-    entries.forEach(e=>{ if(e.isIntersecting){ buildZone(e.target); io.unobserve(e.target);} });
-  }, {threshold:.22});
-  zones.forEach(z=>io.observe(z));
-  setTimeout(()=>setStatus('Scroll — watch it build itself', 4), 571);
+  /* Delay the first build until the page has fully loaded, plus a
+     1-second settle, so everything (fonts, images, layout) is ready
+     before the pointers start. A 4s cap guarantees the build starts
+     even if some resource is slow to finish loading. */
+  let initialStarted = false;
+  const startInitialBuild = () => {
+    if(initialStarted) return;
+    initialStarted = true;
+    const io = new IntersectionObserver(entries=>{
+      entries.forEach(e=>{ if(e.isIntersecting){ buildZone(e.target); io.unobserve(e.target);} });
+    }, {threshold:.22});
+    zones.forEach(z=>io.observe(z));
+    setTimeout(()=>setStatus('Scroll — watch it build itself', 4), 571);
+  };
+  if(document.readyState === 'complete'){
+    setTimeout(startInitialBuild, 1000);
+  }else{
+    addEventListener('load', ()=>{
+      setStatus('Page loaded — starting build…', 2);
+      setTimeout(startInitialBuild, 1000);
+    }, {once:true});
+    setTimeout(startInitialBuild, 4000);   // safety cap if load stalls
+  }
 }
 
 /* ---------- replay ---------- */
