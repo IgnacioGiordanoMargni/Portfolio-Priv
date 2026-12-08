@@ -14,7 +14,9 @@ step, no dependencies besides optional Google Fonts).
   page building each section, like the video.
 - **↻ Replay build** — tears everything down (content hides, no skeleton
   boxes are drawn) and rebuilds via the pointer drags.
-- Scrolling normally also builds each section as it enters view.
+- Scrolling normally builds each section when its top passes just below
+  the middle of the window (60% of viewport height), so the first boxes'
+  pointer drags happen fully in view.
 - The finale’s particle words (`IGNACIO ♥ GAME ON`) and the floating
   coloured bits are canvas effects; move the mouse over the words to scatter them.
 
@@ -38,7 +40,8 @@ Every animated block is `<div class="b"><div class="in">…</div></div>`:
    70% speed (durations ×1.43).
 3. `.built` — section marked complete once every box has been revealed.
 
-`IntersectionObserver` triggers sections on scroll; the two buttons replay /
+`IntersectionObserver` (root shrunk to the 55–60% viewport band)
+triggers sections on scroll; the two buttons replay /
 auto-tour the whole sequence. `prefers-reduced-motion` shows the finished
 page instantly with no animation.
 

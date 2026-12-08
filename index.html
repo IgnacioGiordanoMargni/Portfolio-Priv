@@ -335,6 +335,11 @@ const zones = [...document.querySelectorAll('.zone')];
 const pointersLayer = document.getElementById('pointers');
 let tourToken = 0;
 let pointerGen = 0;               // bumped on reset so stale pointer timers no-op
+/* Scroll trigger: a section starts building only when its top crosses
+   the 55-60% band of the viewport height (a little below the middle),
+   so the first boxes' pointer drags are fully in view instead of
+   starting cut off at the bottom edge. The shrunken root is that band. */
+const TRIGGER_OPTS = {threshold:0, rootMargin:'-55% 0px -40% 0px'};
 const PTR_NAMES = ['pip','zig','nova','hex','echo','pixel','bits','momo','aria','cursor-8','rex','luna'];
 const PTR_COLORS = ['#ffe600','#7ee787','#7dd3fc','#ff7b72','#d2a8ff','#ffffff'];
 /* A fixed pool of exactly 12 pointers, reused along the whole page:
@@ -552,7 +557,7 @@ function buildZone(zone, silent){
   });
 }
 
-/* ---------- build sections as they enter the viewport ---------- */
+/* ---------- build sections when their top passes just below mid-window ---------- */
 if(reduced){
   zones.forEach(z=>buildZone(z, true));
   setStatus('Built instantly — reduced motion is on', 100);
@@ -567,7 +572,7 @@ if(reduced){
     initialStarted = true;
     const io = new IntersectionObserver(entries=>{
       entries.forEach(e=>{ if(e.isIntersecting){ buildZone(e.target); io.unobserve(e.target);} });
-    }, {threshold:.22});
+    }, TRIGGER_OPTS);
     zones.forEach(z=>io.observe(z));
     setTimeout(()=>setStatus('Scroll — watch it build itself', 4), 571);
   };
@@ -591,7 +596,7 @@ function replay(){
   setStatus('Rebuilding from scratch…', 0);
   setTimeout(()=>buildZone(zones[0]), reduced?0:643);
   zones.slice(1).forEach(z=>{
-    const obs = new IntersectionObserver((es,o)=>{ es.forEach(e=>{ if(e.isIntersecting){ buildZone(e.target); o.unobserve(e.target);} }); }, {threshold:.22});
+    const obs = new IntersectionObserver((es,o)=>{ es.forEach(e=>{ if(e.isIntersecting){ buildZone(e.target); o.unobserve(e.target);} }); }, TRIGGER_OPTS);
     obs.observe(z);
   });
 }
