@@ -85,13 +85,15 @@ section{padding:96px 0 30px;scroll-margin-top:80px}
 .js .zone.built .b>.in{opacity:1;transform:translate3d(0,0,0) rotate(0deg) scale(1);transition-delay:calc(800ms + var(--i,0)*107ms)}
 /* pieces that should pop even above the skeleton (chips, dots) stay snappy */
 .js .zone.built .b>.in.pop{transition-delay:calc(429ms + var(--i,0)*107ms)}
-/* a box is revealed when its pointer reaches the opposite corner */
+/* a box is revealed when its pointer releases the mouse button
+   in the opposite corner (see the drag timeline in the script) */
 .js .b.done::before{opacity:0;transform:scale(1.05)}
 .js .b.done>.in{opacity:1;transform:translate3d(0,0,0) rotate(0deg) scale(1);transition-delay:129ms}
 .js .b.done>.in.pop{transition-delay:57ms}
 
-/* ---------- reveal pointers (cursors that sweep each box corner-to-corner) ---------- */
+/* ---------- reveal pointers (Windows-style click-hold drag reveal) ---------- */
 #pointers{position:absolute;inset:0;z-index:40;pointer-events:none;overflow:clip}
+.drag-rect{position:absolute;left:0;top:0;border:1.5px dashed rgba(125,211,252,.95);background:rgba(125,211,252,.13);opacity:0;pointer-events:none;will-change:transform,opacity}
 .cursor{position:absolute;left:0;top:0;width:0;height:0;will-change:transform,opacity}
 .cursor .arrow{position:absolute;left:0;top:0;width:24px;height:28px;transform-origin:0 0}
 .cursor .lab{position:absolute;font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:.04em;color:#000;padding:2px 7px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.45)}
@@ -339,9 +341,26 @@ const zones = [...document.querySelectorAll('.zone')];
 const pointersLayer = document.getElementById('pointers');
 let tourToken = 0;
 let pointerGen = 0;               // bumped on reset so stale pointer timers no-op
-let pointerSeq = 0;
-const PTR_NAMES = ['pip','zig','nova','hex','echo','pixel','bits','momo','aria','cursor-8'];
+const PTR_NAMES = ['pip','zig','nova','hex','echo','pixel','bits','momo','aria','cursor-8','rex','luna'];
 const PTR_COLORS = ['#ffe600','#7ee787','#7dd3fc','#ff7b72','#d2a8ff','#ffffff'];
+/* A fixed pool of exactly 12 pointers, reused along the whole page:
+   every sweep takes the soonest-free cursor, so the same dozen helpers
+   travel box to box, corner to opposite corner. */
+const pointerPool = (pointersLayer && !reduced) ? PTR_NAMES.map((name,i)=>{
+  const color = PTR_COLORS[i % PTR_COLORS.length];
+  const el = document.createElement('div');
+  el.className = 'cursor';
+  el.style.opacity = '0';
+  el.innerHTML =
+    '<span class="arrow"><svg viewBox="0 0 24 28" width="24" height="28" aria-hidden="true">' +
+    '<path d="M2 1 L2 23 L8.5 17.5 L12 27 L16 25.5 L12.5 16 L21 16 Z" fill="'+color+'" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/></svg></span>' +
+    '<span class="lab" style="background:'+color+'">'+name+'</span>';
+  pointersLayer.appendChild(el);
+  const rectEl = document.createElement('div');
+  rectEl.className = 'drag-rect';
+  pointersLayer.appendChild(rectEl);
+  return {el, rectEl, arrow:el.querySelector('.arrow'), lab:el.querySelector('.lab'), freeAt:0, lastX:null, lastY:null, sweep:null};
+}) : [];
 
 /* document-space rect (unaffected by the build transforms / scrolling) */
 function docRect(el){
@@ -350,51 +369,112 @@ function docRect(el){
   return {x, y, w:el.offsetWidth, h:el.offsetHeight};
 }
 
-/* One pointer sweeps from a corner of `rect` to the opposite corner.
-   `delay`/`duration` in ms. Calls onArrive when it reaches the far corner. */
-function spawnPointer(rect, pairIdx, delay, duration, onArrive){
-  if(reduced || !pointersLayer) return;
+/* Windows-desktop style click-hold drag reveal for one pooled pointer:
+     1. travel to a corner of the box (from wherever it last released)
+     2. press and hold the mouse button there (selection rect appears)
+     3. drag diagonally to the opposite corner, the dashed selection
+        rectangle expanding from the start corner, tracking the cursor
+     4. release -> onArrive() fires (the box reveals), rect fades out,
+        cursor lets go. Phases are fractions of `duration` (886ms):
+        approach 0-.18, press-hold .18-.34, drag .34-.87, release .87-1. */
+let pointerLoopRunning = false;
+function scheduleSweep(pointer, rect, pairIdx, startAt, duration, onArrive, gen){
   const corners = [
     {x:rect.x,       y:rect.y},
     {x:rect.x+rect.w,y:rect.y},
     {x:rect.x+rect.w,y:rect.y+rect.h},
     {x:rect.x,       y:rect.y+rect.h}
   ];
+  const origins = ['0 0','100% 0','100% 100%','0 100%'];
   const pairs = [[0,2],[2,0],[1,3],[3,1]];
   const [a,b] = pairs[pairIdx % 4];
   const s = corners[a], e = corners[b];
   const dx = e.x-s.x, dy = e.y-s.y;
-  const travel = Math.atan2(dy,dx)*180/Math.PI;
-  const color = PTR_COLORS[(pointerSeq) % PTR_COLORS.length];
-  const name = PTR_NAMES[(pointerSeq) % PTR_NAMES.length];
-  pointerSeq++;
+  const rot = Math.atan2(dy,dx)*180/Math.PI + 100;   // arrow points along travel
 
-  const el = document.createElement('div');
-  el.className = 'cursor';
-  el.innerHTML =
-    '<span class="arrow" style="transform:rotate('+(travel+100)+'deg)">' +
-      '<svg viewBox="0 0 24 28" width="24" height="28" aria-hidden="true">' +
-      '<path d="M2 1 L2 23 L8.5 17.5 L12 27 L16 25.5 L12.5 16 L21 16 Z" fill="'+color+'" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/></svg>' +
-    '</span>' +
-    '<span class="lab" style="background:'+color+';'+(dx>=0?'left:14px':'right:14px')+';'+(dy>=0?'top:18px':'bottom:12px')+'">'+name+'</span>';
-  pointersLayer.appendChild(el);
+  pointer.arrow.style.transform = 'rotate('+rot+'deg) scale(1)';
+  pointer.lab.style.left   = dx>=0 ? '14px' : '';
+  pointer.lab.style.right  = dx>=0 ? '' : '14px';
+  pointer.lab.style.top    = dy>=0 ? '18px' : '';
+  pointer.lab.style.bottom = dy>=0 ? '' : '12px';
 
-  const ox = dx*0.04, oy = dy*0.04;   // slight overshoot past the far corner
-  if(el.animate){
-    el.animate([
-      {transform:'translate('+s.x+'px,'+s.y+'px) scale(.5)', opacity:0},
-      {transform:'translate('+s.x+'px,'+s.y+'px) scale(1)',  opacity:1, offset:.12},
-      {transform:'translate('+e.x+'px,'+e.y+'px) scale(1)',  opacity:1, offset:.82},
-      {transform:'translate('+(e.x+ox)+'px,'+(e.y+oy)+'px) scale(.9)', opacity:0}
-    ], {duration, delay, easing:'cubic-bezier(.3,.7,.3,1)', fill:'backwards'});
+  const r = pointer.rectEl;
+  r.style.left = rect.x+'px';  r.style.top = rect.y+'px';
+  r.style.width = rect.w+'px'; r.style.height = rect.h+'px';
+  r.style.transformOrigin = origins[a];
+  r.style.transform = 'scale(0)'; r.style.opacity = '0';
+
+  pointer.sweep = {
+    sx:s.x, sy:s.y, ex:e.x, ey:e.y, rot,
+    fromX:pointer.lastX, fromY:pointer.lastY,
+    startAt, duration, released:false, gen, onArrive
+  };
+  /* wall-clock fallback for the release moment (rAF may be throttled) */
+  if(onArrive) setTimeout(()=>{
+    if(gen===pointerGen && pointer.sweep && !pointer.sweep.released){
+      pointer.sweep.released = true; onArrive();
+    }
+  }, Math.max(0, startAt - performance.now()) + duration*.87);
+  ensurePointerLoop();
+}
+
+function ensurePointerLoop(){
+  if(!pointerLoopRunning){ pointerLoopRunning = true; requestAnimationFrame(pointerTick); }
+}
+
+function pointerTick(now){
+  let any = false;
+  for(const p of pointerPool){
+    const sw = p.sweep;
+    if(!sw) continue;
+    any = true;
+    const t = now - sw.startAt;
+    if(t < 0) continue;
+    const D = sw.duration, tApproach = D*.18, tPress = D*.34, tRelease = D*.87;
+    let x, y, scale = 1, opacity = 1, rectScale = 0, rectOpacity = 0;
+    if(t < tApproach){
+      const raw = t/tApproach, k = 1 - Math.pow(1-raw,3);   // travel to the corner
+      const fx = sw.fromX==null ? sw.sx : sw.fromX, fy = sw.fromY==null ? sw.sy : sw.fromY;
+      x = fx + (sw.sx-fx)*k; y = fy + (sw.sy-fy)*k;
+      opacity = sw.fromX==null ? raw : Math.min(1, t/60);
+    } else if(t < tPress){
+      x = sw.sx; y = sw.sy;                                  // press and hold
+      scale = 1 - .18*((t-tApproach)/(tPress-tApproach));
+      rectScale = .05; rectOpacity = .95;
+    } else if(t < tRelease){
+      const raw = (t-tPress)/(tRelease-tPress);              // drag to opposite corner
+      const k = raw<.5 ? 4*raw*raw*raw : 1 - Math.pow(-2*raw+2,3)/2;
+      x = sw.sx + (sw.ex-sw.sx)*k; y = sw.sy + (sw.ey-sw.sy)*k;
+      scale = .88; rectScale = Math.max(k,.05); rectOpacity = 1;
+    } else {
+      x = sw.ex; y = sw.ey;                                  // released
+      const k = (t-tRelease)/(D-tRelease);
+      scale = .88 + .12*k; rectScale = 1; rectOpacity = 1-k;
+      opacity = k>.55 ? 1-(k-.55)/.45 : 1;
+    }
+    if(t >= tRelease && !sw.released){
+      sw.released = true;                                    // <-- release: reveal the box
+      if(sw.gen===pointerGen && sw.onArrive) sw.onArrive();
+    }
+    p.el.style.transform = 'translate('+x+'px,'+y+'px)';
+    p.el.style.opacity = String(Math.max(0, Math.min(1, opacity)));
+    p.arrow.style.transform = 'rotate('+sw.rot+'deg) scale('+scale+')';
+    p.rectEl.style.transform = 'scale('+rectScale+')';
+    p.rectEl.style.opacity = String(rectOpacity);
+    if(t >= D){
+      p.lastX = sw.ex; p.lastY = sw.ey; p.sweep = null;
+      p.el.style.opacity = '0'; p.rectEl.style.opacity = '0';
+    }
   }
-  if(onArrive) setTimeout(onArrive, delay + duration*.82);
-  setTimeout(()=>el.remove(), delay + duration + 115);   // 80ms tail, scaled x1.43
+  if(any) requestAnimationFrame(pointerTick); else pointerLoopRunning = false;
 }
 
 function resetBuilds(){
   pointerGen++;
-  if(pointersLayer) pointersLayer.innerHTML='';
+  pointerPool.forEach(p=>{
+    p.freeAt = 0; p.sweep = null; p.lastX = null; p.lastY = null;
+    p.el.style.opacity = '0'; p.rectEl.style.opacity = '0';
+  });
   zones.forEach(z=>z.classList.remove('built','assembling'));
   document.querySelectorAll('.b.done').forEach(el=>el.classList.remove('done'));
 }
@@ -449,17 +529,32 @@ function buildZone(zone, silent){
         setTimeout(()=>{ if(gen===pointerGen) zone.classList.add('built'); res(); }, 500);   // 350ms x1.43
       }
     };
+    /* Queue every sweep through the 12-pointer pool: each request takes
+       the pointer that frees up soonest, so the same 12 cursors are
+       reused box after box along the page (waiting a beat if all busy).
+       Trigger drags (k=0) reveal their box on mouse release; extra
+       drags on big boxes are decorative. Timings x1.43 (30% slower). */
+    const now = performance.now();
+    const requests = [];
     boxes.forEach((box,i)=>{
-      const arrive = finishBox(box);
       const rect = docRect(box);
       const area = rect.w * rect.h;
       const ptrCount = area > 120000 ? 3 : area > 45000 ? 2 : 1;
       for(let k=0; k<ptrCount; k++){
-        // pointer timings x1.43 (30% slower than the original 55/140/620ms)
-        spawnPointer(rect, i+k, i*79 + k*200, 886, k===0 ? arrive : null);
+        requests.push({box, rect, pairIdx:i+k, earliest: now + i*79 + k*200, trigger:k===0});
       }
-      setTimeout(arrive, i*79 + 1430);   // safety net if animations are unavailable
     });
+    requests.sort((a,b)=> a.earliest-b.earliest || ((b.trigger?1:0)-(a.trigger?1:0)));
+    for(const req of requests){
+      const arrive = req.trigger ? finishBox(req.box) : null;
+      let pointer = null;
+      for(const p of pointerPool){ if(!pointer || p.freeAt < pointer.freeAt) pointer = p; }
+      if(!pointer){ if(arrive) setTimeout(arrive, (req.earliest-now) + 1430); continue; }
+      const start = Math.max(req.earliest, pointer.freeAt);
+      pointer.freeAt = start + 886 + 140;   // sweep + breather before reuse
+      scheduleSweep(pointer, req.rect, req.pairIdx, start, 886, arrive, gen);
+      if(arrive) setTimeout(arrive, (start-now) + 886 + 200);   // safety net after queued sweep
+    }
   });
 }
 

@@ -24,10 +24,17 @@ Every animated block is `<div class="b"><div class="in">…</div></div>`:
 
 1. `.assembling` — the block flies in from a random offset/rotation as a blue
    wireframe “skeleton” (its `::before`), staggered by index (`--i`).
-2. **Reveal pointers** — named cursors (pip, zig, nova…) sweep every box
-   from one corner to the opposite corner (big boxes get 2–3 pointers).
-   The box’s content pops in the moment its pointer lands in the far
-   corner (`.b.done`), with a slight overshoot easing.
+2. **Reveal pointers** — a fixed pool of **12 named cursors** (pip, zig,
+   nova, hex, echo, pixel, bits, momo, aria, cursor-8, rex, luna), reused
+   all along the page: each drag takes the soonest-free pointer, which
+   then travels to the next box when it frees up. Like dragging a
+   selection on a Windows desktop, each pointer travels to a corner of
+   the box, **presses and holds**, drags diagonally to the opposite
+   corner while a dashed selection rectangle expands tracking the
+   cursor, and the box’s content pops in **on release** (`.b.done`).
+   Big boxes get 2–3 drags (the first triggers the reveal; extras are
+   decorative), queued through the same pool. All build timings run at
+   70% speed (durations ×1.43).
 3. `.built` — section marked complete once every box has been revealed.
 
 `IntersectionObserver` triggers sections on scroll; the two buttons replay /
