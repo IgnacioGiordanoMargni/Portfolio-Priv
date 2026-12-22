@@ -69,4 +69,5 @@ intentionally has no hit/damage resolution; the page says so.
 
 - Portfolio home: `../index.html` (its GOW Character Controller card
   links here — it replaced the former RootMotionPivotCamera card)
+- Source repo: https://github.com/IgnacioGiordanoMargni/Godot-Character-Controller-3D
 - Sibling case study: `../combat-fsm/`

@@ -62,3 +62,4 @@ resources, combo buffering, HUD) — keep page copy in sync with it.
 - Portfolio home: `../index.html`
 - Portfolio home (parent folder): `../index.html`
   (its Combat FSM card links here)
+- Source repo: https://github.com/IgnacioGiordanoMargni/Combat-FSM-Component-Godot-4.7.2

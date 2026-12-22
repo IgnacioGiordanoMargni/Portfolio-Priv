@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Fabric Boxers — A Website That Builds Itself</title>
-<meta name="description" content="Fabric Boxers is a 3D boxing game in development in Godot 4.7, built on split-body torso/legs state machines — coming soon to Steam. Presented by a website that builds itself.">
+<meta name="description" content="Fabric Boxers is a 3D boxing game in development in Godot 4.7, built on a component-driven fighter controller with a typed state machine, HMVC player model and multiplayer authority — coming soon to Steam. Presented by a website that builds itself.">
 <script>document.documentElement.classList.add('js');</script>
 <!-- ============================================================
      FABRIC BOXERS — game page (self-building style)
@@ -129,6 +129,11 @@ section{padding:96px 0 30px;scroll-margin-top:80px}
 .video-bar .right{margin-left:auto;color:var(--ink-3)}
 .video-shell video{width:100%;aspect-ratio:16/9;display:block;background:#000}
 .wide-img{border:1px solid var(--line);border-radius:14px;width:100%;margin-top:22px}
+.gallery{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:18px}
+@media(min-width:820px){.gallery{grid-template-columns:repeat(4,1fr)}}
+.gallery figure{margin:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}
+.gallery img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}
+.gallery figcaption{padding:10px 12px;font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
 .shot-frame{position:relative;background:#000}
 .shot-frame img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}
 .soon-pill{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--yellow);color:#000;font-family:var(--mono);font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;padding:10px 18px;border-radius:999px;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.5)}
@@ -222,7 +227,7 @@ section{padding:96px 0 30px;scroll-margin-top:80px}
 
     <div class="hero__cols">
       <div>
-        <p class="b hero__lede"><span class="in">A 3D <strong>boxing game</strong> in development in <span class="hl">Godot&nbsp;4.7</span>, built on a split-body player controller: torso and legs run <strong>independent state machines</strong>, moves live in data, and one animator drives both halves — the foundation the ring is built on.</span></p>
+        <p class="b hero__lede"><span class="in">A 3D <strong>boxing game</strong> in development in <span class="hl">Godot&nbsp;4.7</span>, built on a component-driven fighter controller: a typed <strong>state machine</strong>, an HMVC player model, moves as data and <strong>multiplayer authority</strong> wired in from the start.</span></p>
         <div class="hero__cta">
           <span class="b"><span class="in"><span class="btn btn--yellow" role="img" aria-label="Coming soon to Steam">Coming soon to Steam</span></span></span>
           <span class="b"><span class="in"><button class="btn" id="tourBtn2" type="button">▶ Auto-tour the build</button></span></span>
@@ -231,15 +236,15 @@ section{padding:96px 0 30px;scroll-margin-top:80px}
       <div class="b avatar-card">
         <span class="in" style="display:flex;align-items:center;gap:18px">
           <span class="avatar" aria-hidden="true">FB</span>
-          <p><b>Fabric Boxers — the game</b>A boxing game built on the fight-component player stacks in `fight-component-demo`: split-body FSMs plus an HMVC player model, sharing one animator.</p>
+          <p><b>Fabric Boxers — the game</b>A boxing game built on the fight-component player controller in `fight-component-demo`: a typed state machine and an HMVC player model behind the `NewPlayer` facade.</p>
         </span>
       </div>
     </div>
 
     <div class="stats">
-      <div class="b stat"><span class="in"><span class="v">2 <em>Stacks</em></span><span class="k" style="display:block">Split-body FSM · HMVC model</span></span></div>
       <div class="b stat"><span class="in"><span class="v">33 <em>Scripts</em></span><span class="k" style="display:block">Gameplay GDScript files</span></span></div>
       <div class="b stat"><span class="in"><span class="v">1 <em>Fighter</em></span><span class="k" style="display:block">Player.glb model</span></span></div>
+      <div class="b stat"><span class="in"><span class="v">Auth <em>first</em></span><span class="k" style="display:block">Multiplayer-authority gated</span></span></div>
     </div>
     <p class="b scroll-hint"><span class="in">Scroll — watch it build ↓</span></p>
   </section>
@@ -255,7 +260,7 @@ section{padding:96px 0 30px;scroll-margin-top:80px}
       <div class="video-shell">
         <div class="video-bar"><span class="dot" aria-hidden="true"></span><span>fabric-boxers — in development</span><span class="right">Steam · Coming soon</span></div>
         <div class="shot-frame">
-          <img src="stills/00-boxer.png" alt="Fabric Boxers fighter in guard stance inside the arena (in-game capture)">
+          <img src="stills/trailer.PNG" alt="Fabric Boxers fighter in a dramatic close-up, gloves raised">
           <span class="soon-pill">Trailer coming soon</span>
         </div>
       </div>
@@ -267,61 +272,17 @@ section{padding:96px 0 30px;scroll-margin-top:80px}
     <div class="sec-head">
       <span class="b"><span class="in kicker"><span class="n">02</span> — Systems</span></span>
       <h2 class="b sec-title"><span class="in">Stack by stack</span></h2>
-      <span class="b sec-note"><span class="in">Two controller stacks · one shared animator</span></span>
+      <span class="b sec-note"><span class="in">Component-driven fighter · multiplayer-aware</span></span>
     </div>
     <div class="cards">
 
       <span class="b" style="display:flex"><span class="in" style="display:flex;width:100%">
         <article class="card">
-          <span class="card__media"><span class="card__icon">TORSO<br>+ LEGS<br>FSM</span></span>
-          <span class="card__body">
-            <h3>01 · Split-body FSMs</h3>
-            <p>TorsoFSM and LegsFSM run as two half-machines over one shared States node — guard with the torso while the legs keep moving underneath.</p>
-            <span class="card__go">TorsoFSM · LegsFSM</span>
-          </span>
-        </article>
-      </span></span>
-
-      <span class="b" style="display:flex"><span class="in" style="display:flex;width:100%">
-        <article class="card">
           <span class="card__media"><span class="card__icon">PLAYER<br>MODEL<br>HMVC</span></span>
           <span class="card__body">
-            <h3>02 · HMVC player model</h3>
-            <p>The second stack models the fighter as a PlayerModel coordinating moves, resources, legs and animation modules behind one facade (`NewPlayer`).</p>
+            <h3>01 · HMVC player model</h3>
+            <p>The fighter is modeled as a PlayerModel coordinating moves, resources, legs and animation modules behind one facade (`NewPlayer`).</p>
             <span class="card__go">NewPlayer · PlayerModel</span>
-          </span>
-        </article>
-      </span></span>
-
-      <span class="b" style="display:flex"><span class="in" style="display:flex;width:100%">
-        <article class="card">
-          <span class="card__media"><span class="card__icon">MOVE<br>DATA</span></span>
-          <span class="card__body">
-            <h3>03 · Moves as data</h3>
-            <p>MoveDataSet and MovesDataRepository hold move definitions as data, so new techniques ship without rewriting state logic.</p>
-            <span class="card__go">Data-driven moves</span>
-          </span>
-        </article>
-      </span></span>
-
-      <span class="b" style="display:flex"><span class="in" style="display:flex;width:100%">
-        <article class="card">
-          <span class="card__media"><span class="card__icon">WALK<br>SPRINT<br>GESTURES</span></span>
-          <span class="card__body">
-            <h3>04 · Legs gestures</h3>
-            <p>WalkableGesture and SprintableAction layer walk/sprint behaviour over the legs half-machine and the HMVC legs module.</p>
-            <span class="card__go">Walk · Sprint</span>
-          </span>
-        </article>
-      </span></span>
-
-      <span class="b" style="display:flex"><span class="in" style="display:flex;width:100%">
-        <article class="card">
-          <span class="card__media"><span class="card__icon">HIT<br>DATA</span></span>
-          <span class="card__body">
-            <h3>05 · Hit data</h3>
-            <p>A typed HitData resource plus a Hit state in the split-body stack: hits are data the states react to, not hard-coded reactions.</p>
-            <span class="card__go">HitData · Hit</span>
           </span>
         </article>
       </span></span>
@@ -330,7 +291,7 @@ section{padding:96px 0 30px;scroll-margin-top:80px}
         <article class="card">
           <span class="card__media"><span class="card__icon">INPUT<br>PACKAGE</span></span>
           <span class="card__body">
-            <h3>06 · Input package</h3>
+            <h3>02 · Input package</h3>
             <p>One input snapshot feeds the model each frame — movement, actions and queued intent grouped before any state sees them.</p>
             <span class="card__go">Per-frame snapshot</span>
           </span>
@@ -339,26 +300,65 @@ section{padding:96px 0 30px;scroll-margin-top:80px}
 
       <span class="b" style="display:flex"><span class="in" style="display:flex;width:100%">
         <article class="card">
-          <span class="card__media"><span class="card__icon">SPLIT-BODY<br>ANIMATOR</span></span>
+          <span class="card__media"><img src="stills/attack.png" alt="Two boxers trading punches in the ring, health bars overhead" loading="lazy"></span>
           <span class="card__body">
-            <h3>07 · Shared animator</h3>
-            <p>One SplitBodyAnimator drives two AnimationPlayers (torso + legs) for both stacks — presentation stays in sync however the logic gets there.</p>
-            <span class="card__go">2 AnimationPlayers</span>
+            <h3>03 · Hit data</h3>
+            <p>A typed HitData resource plus a Hit state: hits are data the states react to, not hard-coded reactions.</p>
+            <span class="card__go">HitData · Hit</span>
           </span>
         </article>
       </span></span>
 
       <span class="b" style="display:flex"><span class="in" style="display:flex;width:100%">
         <article class="card">
-          <span class="card__media"><img src="stills/00-boxer.png" alt="Fabric Boxers fighter from behind in guard stance inside the arena" loading="lazy"></span>
+          <span class="card__media"><img src="stills/fighter.jpg" alt="Fabric Boxers fighter mid-jab, gloves up, captured in the Godot project" loading="lazy"></span>
           <span class="card__body">
-            <h3>08 · The fighter</h3>
-            <p>One Player.glb model in a proto arena — the stacks above are what will move it: torso guarding, legs working, animator presenting.</p>
+            <h3>04 · The fighter</h3>
+            <p>One Player.glb model in the gym arena — the systems around it are what move it: states deciding, moves from data, the model presenting.</p>
             <span class="card__go">Player.glb</span>
           </span>
         </article>
       </span></span>
 
+      <span class="b" style="display:flex"><span class="in" style="display:flex;width:100%">
+        <article class="card">
+          <span class="card__media"><span class="card__icon">MULTIPLAYER<br>AUTHORITY</span></span>
+          <span class="card__body">
+            <h3>05 · Authority-gated states</h3>
+            <p>The state machine only advances on the peer that owns the player: every process and physics tick is wrapped in `is_multiplayer_authority()`, so input is never simulated twice.</p>
+            <span class="card__go">is_multiplayer_authority()</span>
+          </span>
+        </article>
+      </span></span>
+
+      <span class="b" style="display:flex"><span class="in" style="display:flex;width:100%">
+        <article class="card">
+          <span class="card__media"><span class="card__icon">RPC<br>SYNC</span></span>
+          <span class="card__body">
+            <h3>06 · RPC sync</h3>
+            <p>Visual changes travel over the network: `@rpc("authority", "call_local")` broadcasts things like the custom skin to every peer from the owning player.</p>
+            <span class="card__go">@rpc(&quot;authority&quot;, &quot;call_local&quot;)</span>
+          </span>
+        </article>
+      </span></span>
+
+      <span class="b" style="display:flex"><span class="in" style="display:flex;width:100%">
+        <article class="card">
+          <span class="card__media"><span class="card__icon">PLAYER<br>ID</span></span>
+          <span class="card__body">
+            <h3>07 · Player identity</h3>
+            <p>Each fighter carries its own id plus a debug readout of Godot node name, authority and whether this peer is the authority — who owns what is always visible.</p>
+            <span class="card__go">id · authority debug</span>
+          </span>
+        </article>
+      </span></span>
+
+    </div>
+    <div class="gallery">
+      <span class="b"><span class="in"><figure><img src="stills/attack.png" alt="Two boxers trading punches in the ring, health bars overhead" loading="lazy"><figcaption>Ring fight · health bars live</figcaption></figure></span></span>
+      <span class="b"><span class="in"><figure><img src="stills/ball_throw.png" alt="A green fighter winding up to throw a red ball across the gym" loading="lazy"><figcaption>Ball throw</figcaption></figure></span></span>
+      <span class="b"><span class="in"><figure><img src="stills/dance_gesture.png" alt="A green fighter gesturing in the gym while other characters stand nearby" loading="lazy"><figcaption>Dance gesture</figcaption></figure></span></span>
+      <span class="b"><span class="in"><figure><img src="stills/shoot.png" alt="A red fighter firing a yellow projectile in front of the ring" loading="lazy"><figcaption>Projectile shot</figcaption></figure></span></span>
     </div>
   </section>
 
@@ -367,16 +367,16 @@ section{padding:96px 0 30px;scroll-margin-top:80px}
     <div class="sec-head">
       <span class="b"><span class="in kicker"><span class="n">03</span> — Architecture</span></span>
       <h2 class="b sec-title"><span class="in">Under the hood</span></h2>
-      <span class="b sec-note"><span class="in">Two stacks · one shared animator · data-driven moves</span></span>
+      <span class="b sec-note"><span class="in">Typed states · HMVC model · authority-gated</span></span>
     </div>
     <div class="timeline">
-      <div class="b t-row"><span class="in"><span class="num">CORE / 01</span><h3>StateMachine + SplitBodyStateMachine</h3><p>Typed state contract with enter/exit/update hooks; the split-body variant drives torso and legs as coordinated half-machines.</p></span></div>
-      <div class="b t-row"><span class="in"><span class="num">CORE / 02</span><h3>TorsoFSM + LegsFSM</h3><p>Independent torso and leg states over one shared States node — guard up top while footwork keeps its own logic below.</p></span></div>
-      <div class="b t-row"><span class="in"><span class="num">CORE / 03</span><h3>PlayerModel (HMVC)</h3><p>The second stack: HumanoidStates moves, HumanResources, Legs + LegsBehaviour coordinated behind the NewPlayer facade.</p></span></div>
-      <div class="b t-row"><span class="in"><span class="num">CORE / 04</span><h3>SplitBodyAnimator</h3><p>Shared presentation layer for both stacks: torso and legs AnimationPlayers filtered from the same clip set.</p></span></div>
-      <div class="b t-row"><span class="in"><span class="num">CORE / 05</span><h3>MovesDataRepository + HitData</h3><p>Move definitions and hit data as resources — tune the boxing in data, keep the state logic stable.</p></span></div>
+      <div class="b t-row"><span class="in"><span class="num">CORE / 01</span><h3>StateMachine + State</h3><p>Typed state contract with enter/exit/update hooks and a single transition path; the machine advances only on the owning peer.</p></span></div>
+      <div class="b t-row"><span class="in"><span class="num">CORE / 02</span><h3>PlayerModel (HMVC)</h3><p>HumanoidStates moves, HumanResources, Legs and LegsBehaviour coordinated behind the NewPlayer facade.</p></span></div>
+      <div class="b t-row"><span class="in"><span class="num">CORE / 03</span><h3>MovesDataRepository + HitData</h3><p>Move definitions and hit data as resources — tune the boxing in data, keep the state logic stable.</p></span></div>
+      <div class="b t-row"><span class="in"><span class="num">CORE / 04</span><h3>Multiplayer authority</h3><p>`is_multiplayer_authority()` gates state updates, so each peer simulates only the fighter it owns; the player carries its own id.</p></span></div>
+      <div class="b t-row"><span class="in"><span class="num">CORE / 05</span><h3>RPC layer</h3><p>`@rpc("authority", "call_local")` pushes visual changes (custom skin) from the owning player to every peer.</p></span></div>
     </div>
-    <div class="b" style="margin-top:22px"><span class="in"><span class="pills"><span class="pill">Torso: Idle</span><span class="pill pill--hot">Torso: Guard</span><span class="pill">Legs: Idle</span><span class="pill pill--hot">Legs: Run</span><span class="pill">Legs: Walk</span><span class="pill">Legs: Sprint</span><span class="pill">Hit</span></span></span></div>
+    <div class="b" style="margin-top:22px"><span class="in"><span class="pills"><span class="pill">Idle</span><span class="pill pill--hot">Run</span><span class="pill">Hit</span><span class="pill">Move</span><span class="pill">Authority: owner</span><span class="pill pill--hot">RPC: skin sync</span></span></span></div>
   </section>
 
   <!-- ================= WHAT I BUILD WITH ================= -->
@@ -388,8 +388,8 @@ section{padding:96px 0 30px;scroll-margin-top:80px}
     <div class="stack">
       <div class="b s-row"><span class="in"><span class="lab">Engine</span><span class="pills"><span class="pill pill--hot">Godot 4.7 · Forward Plus</span></span></span></div>
       <div class="b s-row"><span class="in"><span class="lab">Language</span><span class="pills"><span class="pill">GDScript</span></span></span></div>
-      <div class="b s-row"><span class="in"><span class="lab">Stacks</span><span class="pills"><span class="pill">2 player stacks · 33 scripts</span></span></span></div>
-      <div class="b s-row"><span class="in"><span class="lab">Animation</span><span class="pills"><span class="pill">Split-body torso/legs</span><span class="pill">2 AnimationPlayers</span></span></span></div>
+      <div class="b s-row"><span class="in"><span class="lab">Architecture</span><span class="pills"><span class="pill">Component-driven fighter · 33 scripts</span></span></span></div>
+      <div class="b s-row"><span class="in"><span class="lab">Multiplayer</span><span class="pills"><span class="pill">Authority-gated states</span><span class="pill">RPC sync</span></span></span></div>
       <div class="b s-row"><span class="in"><span class="lab">Model</span><span class="pills"><span class="pill">Player.glb fighter</span></span></span></div>
       <div class="b s-row"><span class="in"><span class="lab">Platform</span><span class="pills"><span class="pill pill--hot">Steam — coming soon</span></span></span></div>
     </div>
@@ -399,7 +399,7 @@ section{padding:96px 0 30px;scroll-margin-top:80px}
   <section class="zone contact" data-zone="contact" data-status="Particles, assemble…">
     <canvas id="wordCanvas" aria-label="Particles repeatedly forming the words: Fabric, Boxers, and Steam" role="img"></canvas>
     <span class="b"><span class="in"><h2>Got something to build?</h2></span></span>
-    <span class="b"><span class="in"><p>Fabric Boxers is lacing up: a 3D boxing game built on split-body state machines — coming soon to Steam.</p></span></span>
+    <span class="b"><span class="in"><p>Fabric Boxers is lacing up: a 3D boxing game built on a component-driven fighter controller, multiplayer-aware from the start — coming soon to Steam.</p></span></span>
     <span class="b"><span class="in pop"><a class="btn btn--yellow" href="../index.html" style="font-size:1rem;padding:13px 24px">← Back to portfolio</a></span></span>
     <span class="b"><span class="in pop"><a class="btn" href="https://github.com/IgnacioGiordanoMargni" target="_blank" rel="noreferrer">GitHub ↗</a></span></span>
   </section>
